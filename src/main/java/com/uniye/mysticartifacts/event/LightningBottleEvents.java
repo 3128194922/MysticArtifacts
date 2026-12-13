@@ -1,5 +1,6 @@
 package com.uniye.mysticartifacts.event;
 
+import com.mojang.logging.LogUtils;
 import com.uniye.mysticartifacts.MysticArtifacts;
 import com.uniye.mysticartifacts.config.LightningBottleConfig;
 import com.uniye.mysticartifacts.init.ModDamageTypes;
@@ -10,11 +11,7 @@ import com.uniye.mysticartifacts.network.LightningBottlePacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -24,8 +21,10 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import org.slf4j.Logger;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -33,13 +32,11 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = MysticArtifacts.MODID)
 public final class LightningBottleEvents {
     private static final double CHAIN_RANGE = 8.0D;
-    private static final float CHAIN_DAMAGE = 4.0F;
     private static final double FIELD_RADIUS = 5.0D;
-    private static final float FIELD_DAMAGE = 4.0F;
-    private static final ResourceLocation CATACLYSM_WETNESS =
-            new ResourceLocation("cataclysm", "wetness");
-    private static boolean wetnessLookupDone;
-    private static MobEffect wetnessEffect;
+    private static final float BOTTLE_DAMAGE = 2.0F;
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Method ACTUALLY_HURT = ObfuscationReflectionHelper.findMethod(
+            LivingEntity.class, "m_6475_", DamageSource.class, float.class);
 
     private LightningBottleEvents() {
     }
@@ -58,16 +55,12 @@ public final class LightningBottleEvents {
         );
         if (maxTargets <= 0) return;
 
-        // Merge the primary hit's bonus so its existing hurt frames cannot swallow it.
-        // 非 lightning 伤害源不会被灾变在 LivingDamageEvent 中放大，这里只补瓶子的附加段；
-        // lightning 伤害源交给灾变统一放大，避免重复乘算。
-        float primaryBonus = LightningBottleLogic.primaryBonus(
-                CHAIN_DAMAGE,
-                event.getSource().is(DamageTypeTags.IS_LIGHTNING),
-                wetnessAmplifier(primaryTarget)
-        );
-        event.setAmount(event.getAmount() + primaryBonus);
         DamageSource chainSource = ModDamageTypes.getSource(player.level(), ModDamageTypes.LIGHTNING_BOTTLE_CHAIN, player, player);
+        // 被玩家攻击的实体也吃一段与连锁同类型的闪电伤害。
+        // 外层 hurt 已把受击帧设为 20，直接 hurt 会被无敌帧吞掉；这里走 actuallyHurt
+        // 单独结算闪电段，不改写外层受击帧与 lastHurt，避免影响原攻击的连击节奏。
+        applyLightningDamage(primaryTarget, chainSource, BOTTLE_DAMAGE);
+
         AABB searchArea = primaryTarget.getBoundingBox().inflate(CHAIN_RANGE);
         List<LivingEntity> candidates = player.level().getEntitiesOfClass(
                 LivingEntity.class,
@@ -86,7 +79,7 @@ public final class LightningBottleEvents {
         List<LivingEntity> struck = new ArrayList<>();
         for (LivingEntity candidate : candidates) {
             if (struck.size() >= maxTargets) break;
-            if (!candidate.hurt(chainSource, CHAIN_DAMAGE)) continue;
+            if (!candidate.hurt(chainSource, BOTTLE_DAMAGE)) continue;
             struck.add(candidate);
             path.add(candidate.position().add(0.0D, candidate.getBbHeight() * 0.5D, 0.0D));
         }
@@ -120,6 +113,15 @@ public final class LightningBottleEvents {
         }
     }
 
+    private static void applyLightningDamage(LivingEntity target, DamageSource source, float amount) {
+        try {
+            ACTUALLY_HURT.invoke(target, source, amount);
+        } catch (ReflectiveOperationException exception) {
+            LOGGER.warn("Failed to apply Lightning Bottle chain damage directly", exception);
+            target.hurt(source, amount);
+        }
+    }
+
     private static void releaseLightningField(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         level.playSound(
@@ -144,22 +146,7 @@ public final class LightningBottleEvents {
         );
         DamageSource fieldSource = ModDamageTypes.getSource(level, ModDamageTypes.LIGHTNING_BOTTLE_CHAIN, player, player);
         for (LivingEntity target : targets) {
-            target.hurt(fieldSource, FIELD_DAMAGE);
+            target.hurt(fieldSource, BOTTLE_DAMAGE);
         }
-    }
-
-    private static int wetnessAmplifier(LivingEntity target) {
-        MobEffect effect = getWetnessEffect();
-        if (effect == null) return -1;
-        MobEffectInstance instance = target.getEffect(effect);
-        return instance == null ? -1 : instance.getAmplifier();
-    }
-
-    private static MobEffect getWetnessEffect() {
-        if (!wetnessLookupDone) {
-            wetnessEffect = ForgeRegistries.MOB_EFFECTS.getValue(CATACLYSM_WETNESS);
-            wetnessLookupDone = true;
-        }
-        return wetnessEffect;
     }
 }
