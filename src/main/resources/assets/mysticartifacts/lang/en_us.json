@@ -14,5 +14,8 @@
     "subtitle.mysticartifacts.lightning_bottle_burst": "Lightning field bursts",
     "subtitle.mysticartifacts.flag_spear_burst": "Flag Spear bursts",
     "subtitle.mysticartifacts.death_scythe_zap": "The Reaper's harvest",
-    "subtitle.mysticartifacts.katana_slash": "Ghost blade slash"
+    "subtitle.mysticartifacts.katana_slash": "Ghost blade slash",
+    "item.mysticartifacts.void_quiver": "Void Quiver",
+    "tooltip.mysticartifacts.void_quiver.fields": "Summons 4 void force fields orbiting you",
+    "tooltip.mysticartifacts.void_quiver.speed": "Your arrows gain %s%% speed after crossing a force field"
 }

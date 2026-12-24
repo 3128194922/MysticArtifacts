@@ -72,5 +72,8 @@
     "death.attack.mysticartifacts.lightning_bottle_chain": "%1$s 被雷电瓶的连锁闪电击杀了。",
     "death.attack.mysticartifacts.lightning_bottle_chain.player": "%1$s 被 %2$s 的雷电瓶连锁闪电击杀了。",
     "death.attack.spear": "%1$s 被长矛刺穿了",
-    "death.attack.spear.player": "%1$s 被 %2$s 用长矛刺穿了"
+    "death.attack.spear.player": "%1$s 被 %2$s 用长矛刺穿了",
+    "item.mysticartifacts.void_quiver": "虚无箭袋",
+    "tooltip.mysticartifacts.void_quiver.fields": "佩戴时召唤 4 个虚空力场环绕自身",
+    "tooltip.mysticartifacts.void_quiver.speed": "佩戴者射出的箭矢穿过力场后速度提升 %s%%"
 }

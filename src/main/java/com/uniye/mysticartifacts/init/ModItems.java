@@ -3,6 +3,7 @@ package com.uniye.mysticartifacts.init;
 import com.uniye.mysticartifacts.MysticArtifacts;
 import com.uniye.mysticartifacts.item.impl.*;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.Tiers;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
@@ -61,6 +62,9 @@ public class ModItems {
 
     public static final RegistryObject<Item> SWORD_SWARM_CHARM = ITEMS.register("sword_swarm_charm",
             () -> new SwordSwarmCharm(new Item.Properties().stacksTo(1)));
+
+    public static final RegistryObject<Item> VOID_QUIVER = ITEMS.register("void_quiver",
+            () -> new VoidQuiverItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
 
     public static final RegistryObject<Item> ARTIFACT_SPIRIT = ITEMS.register("artifact_spirit",
             () -> new ArtifactSpiritItem(new Item.Properties().stacksTo(1)));
