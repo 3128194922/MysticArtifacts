@@ -66,8 +66,22 @@ Assert-Condition ($zhLang.'tooltip.mysticartifacts.void_quiver.speed' -match '%s
 Assert-Condition ($enLang.'item.mysticartifacts.void_quiver' -eq 'Void Quiver') 'English item name must be Void Quiver'
 Assert-Condition ($enLang.'tooltip.mysticartifacts.void_quiver.speed' -match '%s%%') 'English speed tooltip must format the percentage'
 
-Assert-Condition (-not (Test-Path -LiteralPath $texturePath)) 'void_quiver texture must remain unconfigured'
-Assert-Condition (-not (Test-Path -LiteralPath $modelPath)) 'void_quiver item model must remain unconfigured'
+Assert-Condition (Test-Path -LiteralPath $texturePath) 'void_quiver texture is missing'
+Assert-Condition (Test-Path -LiteralPath $modelPath) 'void_quiver item model is missing'
+
+$modelJson = Get-Content -LiteralPath $modelPath -Raw | ConvertFrom-Json
+Assert-Condition ($modelJson.parent -eq 'minecraft:item/generated') 'void_quiver model must use minecraft:item/generated'
+Assert-Condition ($modelJson.textures.layer0 -eq 'mysticartifacts:item/void_quiver') 'void_quiver model must reference its item texture'
+
+Add-Type -AssemblyName System.Drawing
+$texture = [System.Drawing.Image]::FromFile($texturePath)
+try {
+    Assert-Condition ($texture.Width -eq 16 -and $texture.Height -eq 16) 'void_quiver texture must be 16x16'
+    Assert-Condition ($texture.PixelFormat -eq [System.Drawing.Imaging.PixelFormat]::Format32bppArgb) 'void_quiver texture must have an alpha channel'
+}
+finally {
+    $texture.Dispose()
+}
 
 $javac = 'C:\Program Files\Java\jdk-17\bin\javac.exe'
 $java = 'C:\Program Files\Java\jdk-17\bin\java.exe'
