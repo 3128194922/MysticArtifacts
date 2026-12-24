@@ -7,8 +7,8 @@ public final class VoidQuiverLogicTest {
     public static void main(String[] args) {
         requireEquals(4, VoidQuiverLogic.FIELD_COUNT, "four force fields");
         requireNear(1.75D, VoidQuiverLogic.ARROW_SPEED_MULTIPLIER, "75 percent speed increase");
-        requireNear(4.1D, VoidQuiverLogic.FIELD_WIDTH, "rectangular field width");
-        requireNear(3.0D, VoidQuiverLogic.FIELD_HEIGHT, "rectangular field height");
+        requireNear(2.05D, VoidQuiverLogic.FIELD_WIDTH, "rectangular field width");
+        requireNear(1.5D, VoidQuiverLogic.FIELD_HEIGHT, "rectangular field height");
 
         VoidQuiverLogic.FieldRect[] fields = VoidQuiverLogic.fieldRects(
                 0.0D, 64.0D, 0.0D, 100.0D, 7
@@ -87,22 +87,29 @@ public final class VoidQuiverLogicTest {
                 ),
                 "segment parallel to the rectangle does not hit");
 
-        for (int yawStep = 0; yawStep < 32; yawStep++) {
-            double yaw = yawStep * (Math.PI * 2.0D / 32.0D);
-            double endX = Math.cos(yaw) * 10.0D;
-            double endZ = Math.sin(yaw) * 10.0D;
-            int crossings = 0;
-            for (VoidQuiverLogic.FieldRect candidate : fields) {
-                if (VoidQuiverLogic.segmentIntersectsField(
-                        0.0D, 65.62D, 0.0D,
-                        endX, 65.62D, endZ,
-                        candidate
-                )) {
-                    crossings++;
-                }
-            }
-            requireTrue(crossings >= 1,
-                    "horizontal eye-level arrow crosses at least one rectangular field in every direction");
+        for (VoidQuiverLogic.FieldRect candidate : fields) {
+            double distance = 10.0D / Math.hypot(candidate.normalX(), candidate.normalZ());
+            requireTrue(VoidQuiverLogic.segmentIntersectsField(
+                            0.0D, 65.62D, 0.0D,
+                            candidate.normalX() * distance,
+                            65.62D,
+                            candidate.normalZ() * distance,
+                            candidate
+                    ),
+                    "arrow aimed through a field center crosses its shrunken rectangle");
+        }
+
+        double gapYaw = VoidQuiverLogic.baseOrbitAngle(100.0D, 7)
+                + Math.PI / 4.0;
+        double gapEndX = Math.cos(gapYaw) * 10.0D;
+        double gapEndZ = Math.sin(gapYaw) * 10.0D;
+        for (VoidQuiverLogic.FieldRect candidate : fields) {
+            requireFalse(VoidQuiverLogic.segmentIntersectsField(
+                            0.0D, 65.62D, 0.0D,
+                            gapEndX, 65.62D, gapEndZ,
+                            candidate
+                    ),
+                    "arrow through the gap between shrunken fields misses");
         }
 
         for (VoidQuiverLogic.FieldRect candidate : fields) {
@@ -123,6 +130,11 @@ public final class VoidQuiverLogicTest {
         requireNear(-1.0D,
                 fields[0].normalX() * fields[2].normalX() + fields[0].normalZ() * fields[2].normalZ(),
                 "opposite fields face opposite directions");
+        double aimYaw = VoidQuiverLogic.fieldAimYawDegrees(100.0D, 7);
+        requireTrue(Double.isFinite(aimYaw), "aim yaw is finite");
+        double aimRadians = Math.toRadians(aimYaw);
+        requireNear(fields[0].normalX(), -Math.sin(aimRadians), "aim yaw faces field normal x");
+        requireNear(fields[0].normalZ(), Math.cos(aimRadians), "aim yaw faces field normal z");
 
         System.out.println("PASS: Void Quiver logic rules");
     }

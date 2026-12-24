@@ -3,9 +3,9 @@ package com.uniye.mysticartifacts.util;
 public final class VoidQuiverLogic {
     public static final int FIELD_COUNT = 4;
     public static final double FIELD_ORBIT_RADIUS = 2.0D;
-    public static final double FIELD_WIDTH = 4.1D;
-    public static final double FIELD_HEIGHT = 3.0D;
-    public static final double FIELD_BOTTOM_OFFSET = 0.0D;
+    public static final double FIELD_WIDTH = 2.05D;
+    public static final double FIELD_HEIGHT = 1.5D;
+    public static final double FIELD_BOTTOM_OFFSET = 0.75D;
     public static final double FIELD_ANGULAR_SPEED = 0.025D;
     public static final double ARROW_SPEED_BONUS = 0.75D;
     public static final double ARROW_SPEED_MULTIPLIER = 1.0D + ARROW_SPEED_BONUS;
@@ -50,6 +50,14 @@ public final class VoidQuiverLogic {
 
     public static double baseOrbitAngle(double gameTime, int playerId) {
         return gameTime * FIELD_ANGULAR_SPEED + playerId * 0.173D;
+    }
+
+    public static double fieldAimYawDegrees(double gameTime, int playerId) {
+        double yaw = Math.toDegrees(baseOrbitAngle(gameTime, playerId) - Math.PI * 0.5D);
+        yaw %= 360.0D;
+        if (yaw > 180.0D) yaw -= 360.0D;
+        if (yaw <= -180.0D) yaw += 360.0D;
+        return yaw;
     }
 
     public static boolean segmentIntersectsField(double startX, double startY, double startZ,

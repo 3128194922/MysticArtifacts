@@ -35,6 +35,13 @@ public class VoidQuiverItem extends Item implements ICurioItem {
                 .orElse(false);
     }
 
+    public static double fieldAimYawDegrees(LivingEntity livingEntity, double futureTicks) {
+        return VoidQuiverLogic.fieldAimYawDegrees(
+                livingEntity.level().getGameTime() + futureTicks,
+                livingEntity.getId()
+        );
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level,
                                 List<Component> tooltip, TooltipFlag flag) {

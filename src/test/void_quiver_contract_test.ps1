@@ -49,8 +49,8 @@ if (Test-Path -LiteralPath $backTagPath) {
 }
 
 Assert-Condition ($logicText -match 'FIELD_COUNT\s*=\s*4') 'logic must define four fields'
-Assert-Condition ($logicText -match 'FIELD_WIDTH\s*=\s*4\.1D') 'logic must define the rectangular field width'
-Assert-Condition ($logicText -match 'FIELD_HEIGHT\s*=\s*3\.0D') 'logic must define the rectangular field height'
+Assert-Condition ($logicText -match 'FIELD_WIDTH\s*=\s*2\.05D') 'logic must define the halved rectangular field width'
+Assert-Condition ($logicText -match 'FIELD_HEIGHT\s*=\s*1\.5D') 'logic must define the halved rectangular field height'
 Assert-Condition ($logicText -match 'record FieldRect') 'logic must model fields as rectangles'
 Assert-Condition ($logicText -match 'fieldRects\(') 'logic must expose the shared rectangle list'
 Assert-Condition ($logicText -match 'ARROW_SPEED_BONUS\s*=\s*0\.75D') 'logic must define a 75 percent speed bonus'
