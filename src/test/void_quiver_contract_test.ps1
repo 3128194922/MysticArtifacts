@@ -13,6 +13,7 @@ function Assert-Condition([bool]$condition, [string]$message) {
 $itemPath = Join-Path $javaRoot 'item\impl\VoidQuiverItem.java'
 $eventPath = Join-Path $javaRoot 'event\VoidQuiverEvents.java'
 $logicPath = Join-Path $javaRoot 'util\VoidQuiverLogic.java'
+$rendererPath = Join-Path $javaRoot 'client\render\VoidQuiverRenderer.java'
 $modItemsPath = Join-Path $javaRoot 'init\ModItems.java'
 $creativeTabPath = Join-Path $javaRoot 'init\ModCreativeModTabs.java'
 $charmTagPath = Join-Path $sourceRoot 'resources\data\curios\tags\items\charm.json'
@@ -22,7 +23,7 @@ $enLangPath = Join-Path $sourceRoot 'resources\assets\mysticartifacts\lang\en_us
 $texturePath = Join-Path $sourceRoot 'resources\assets\mysticartifacts\textures\item\void_quiver.png'
 $modelPath = Join-Path $sourceRoot 'resources\assets\mysticartifacts\models\item\void_quiver.json'
 
-foreach ($path in @($itemPath, $eventPath, $logicPath, $modItemsPath, $creativeTabPath, $charmTagPath, $zhLangPath, $enLangPath)) {
+foreach ($path in @($itemPath, $eventPath, $logicPath, $rendererPath, $modItemsPath, $creativeTabPath, $charmTagPath, $zhLangPath, $enLangPath)) {
     Assert-Condition (Test-Path -LiteralPath $path) "required file is missing: $path"
 }
 
@@ -31,6 +32,7 @@ $creativeTab = Get-Content -LiteralPath $creativeTabPath -Raw
 $itemText = Get-Content -LiteralPath $itemPath -Raw
 $eventText = Get-Content -LiteralPath $eventPath -Raw
 $logicText = Get-Content -LiteralPath $logicPath -Raw
+$rendererText = Get-Content -LiteralPath $rendererPath -Raw
 $charmTag = Get-Content -LiteralPath $charmTagPath -Raw
 
 Assert-Condition ($modItems -match 'VOID_QUIVER\s*=\s*ITEMS\.register\("void_quiver"') 'void_quiver must be registered in ModItems'
@@ -47,8 +49,13 @@ if (Test-Path -LiteralPath $backTagPath) {
 }
 
 Assert-Condition ($logicText -match 'FIELD_COUNT\s*=\s*4') 'logic must define four fields'
+Assert-Condition ($logicText -match 'FIELD_WIDTH\s*=\s*4\.1D') 'logic must define the rectangular field width'
+Assert-Condition ($logicText -match 'FIELD_HEIGHT\s*=\s*3\.0D') 'logic must define the rectangular field height'
+Assert-Condition ($logicText -match 'record FieldRect') 'logic must model fields as rectangles'
+Assert-Condition ($logicText -match 'fieldRects\(') 'logic must expose the shared rectangle list'
 Assert-Condition ($logicText -match 'ARROW_SPEED_BONUS\s*=\s*0\.75D') 'logic must define a 75 percent speed bonus'
 Assert-Condition ($logicText -match 'segmentIntersectsField') 'logic must test swept segments against fields'
+Assert-Condition (-not ($logicText -match 'FIELD_RADIUS|FieldPoint')) 'logic must not retain the old spherical field geometry'
 
 Assert-Condition ($eventText -match 'PlayerTickEvent') 'event handler must tick equipped players'
 Assert-Condition ($eventText -match 'ServerPlayer player') 'event handler must be server-authoritative'
@@ -56,8 +63,20 @@ Assert-Condition ($eventText -match 'arrow\.getOwner\(\)\s*==\s*player') 'only a
 Assert-Condition ($eventText -match 'ARROW_SPEED_MULTIPLIER') 'boost must use the shared speed multiplier'
 Assert-Condition ($eventText -match 'BOOSTED_TAG') 'boosted arrows must be marked'
 Assert-Condition ($eventText -match 'putBoolean\(BOOSTED_TAG,\s*true\)') 'boosted arrows must be marked once'
-Assert-Condition ($eventText -match 'ParticleTypes\.REVERSE_PORTAL') 'force fields need server-side void visuals'
-Assert-Condition ($eventText -match 'fieldCenters') 'event handler must reuse shared field geometry'
+Assert-Condition ($eventText -match 'VoidQuiverLogic\.fieldRects\(') 'event handler must reuse shared rectangular geometry'
+Assert-Condition (-not ($eventText -match 'ParticleTypes|spawnFieldVisuals')) 'force field visuals must be client-side rectangles, not particles'
+
+Assert-Condition ($rendererText -match 'RenderLevelStageEvent') 'void quiver renderer must hook level rendering'
+Assert-Condition ($rendererText -match 'AFTER_TRANSLUCENT_BLOCKS') 'void quiver renderer must use the Dyeing level stage'
+Assert-Condition ($rendererText -match 'DefaultVertexFormat\.POSITION_COLOR') 'void quiver renderer must use a pure-color vertex format'
+Assert-Condition ($rendererText -match 'VertexFormat\.Mode\.QUADS') 'void quiver renderer must render rectangular quads'
+Assert-Condition ($rendererText -match 'GameRenderer::getPositionColorShader') 'void quiver renderer must use the pure-color shader'
+Assert-Condition ($rendererText -match 'RenderSystem\.setShaderColor\(1\.0F,\s*1\.0F,\s*1\.0F,\s*1\.0F\)') 'void quiver renderer must reset color modulation before drawing'
+Assert-Condition ($rendererText -match 'VoidQuiverItem\.isWearing') 'void quiver renderer must only draw for wearers'
+Assert-Condition ($rendererText -match 'VoidQuiverLogic\.fieldRects\(') 'void quiver renderer must draw the authoritative hit rectangles'
+Assert-Condition ($rendererText -match '0x87\s*/\s*255\.0F') 'void quiver rectangle must use the item texture purple red channel'
+Assert-Condition ($rendererText -match '0x50\s*/\s*255\.0F') 'void quiver rectangle must use the item texture purple green channel'
+Assert-Condition ($rendererText -match '0xCF\s*/\s*255\.0F') 'void quiver rectangle must use the item texture purple blue channel'
 
 $zhLang = Get-Content -LiteralPath $zhLangPath -Raw | ConvertFrom-Json
 $enLang = Get-Content -LiteralPath $enLangPath -Raw | ConvertFrom-Json

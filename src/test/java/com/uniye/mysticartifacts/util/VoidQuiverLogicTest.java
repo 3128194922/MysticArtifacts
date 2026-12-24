@@ -7,72 +7,122 @@ public final class VoidQuiverLogicTest {
     public static void main(String[] args) {
         requireEquals(4, VoidQuiverLogic.FIELD_COUNT, "four force fields");
         requireNear(1.75D, VoidQuiverLogic.ARROW_SPEED_MULTIPLIER, "75 percent speed increase");
+        requireNear(4.1D, VoidQuiverLogic.FIELD_WIDTH, "rectangular field width");
+        requireNear(3.0D, VoidQuiverLogic.FIELD_HEIGHT, "rectangular field height");
 
-        VoidQuiverLogic.FieldPoint[] centers = VoidQuiverLogic.fieldCenters(
-                0.0D, 64.0D, 0.0D, 100L, 7
+        VoidQuiverLogic.FieldRect[] fields = VoidQuiverLogic.fieldRects(
+                0.0D, 64.0D, 0.0D, 100.0D, 7
         );
-        requireEquals(4, centers.length, "all four field centers are generated");
-        for (int index = 0; index < centers.length; index++) {
-            VoidQuiverLogic.FieldPoint center = centers[index];
-            requireFinite(center.x(), "field x is finite");
-            requireFinite(center.y(), "field y is finite");
-            requireFinite(center.z(), "field z is finite");
-            requireNear(64.0D + VoidQuiverLogic.FIELD_HEIGHT_OFFSET, center.y(),
+        requireEquals(4, fields.length, "all four rectangular fields are generated");
+        for (int index = 0; index < fields.length; index++) {
+            VoidQuiverLogic.FieldRect field = fields[index];
+            requireFinite(field.centerX(), "field x is finite");
+            requireFinite(field.centerY(), "field y is finite");
+            requireFinite(field.centerZ(), "field z is finite");
+            requireNear(64.0D + VoidQuiverLogic.FIELD_BOTTOM_OFFSET
+                            + VoidQuiverLogic.FIELD_HEIGHT * 0.5D,
+                    field.centerY(),
                     "field follows player height");
-            double radius = Math.hypot(center.x(), center.z());
+            double radius = Math.hypot(field.centerX(), field.centerZ());
             requireNear(VoidQuiverLogic.FIELD_ORBIT_RADIUS, radius, "field stays on orbit radius");
+            requireNear(1.0D, Math.hypot(field.normalX(), field.normalZ()), "normal is unit length");
+            requireNear(1.0D, Math.hypot(field.tangentX(), field.tangentZ()), "tangent is unit length");
+            requireNear(0.0D, field.normalX() * field.tangentX() + field.normalZ() * field.tangentZ(),
+                    "normal and tangent are perpendicular");
+            requireNear(VoidQuiverLogic.FIELD_WIDTH * 0.5D, field.halfWidth(), "field half width");
+            requireNear(VoidQuiverLogic.FIELD_HEIGHT * 0.5D, field.halfHeight(), "field half height");
         }
 
-        VoidQuiverLogic.FieldPoint center = centers[0];
+        VoidQuiverLogic.FieldRect field = fields[0];
+        double beforeX = field.centerX() - field.normalX() * 2.0D;
+        double beforeZ = field.centerZ() - field.normalZ() * 2.0D;
+        double afterX = field.centerX() + field.normalX() * 2.0D;
+        double afterZ = field.centerZ() + field.normalZ() * 2.0D;
         requireTrue(VoidQuiverLogic.segmentIntersectsField(
-                        center.x() - 3.0D, center.y(), center.z(),
-                        center.x() + 3.0D, center.y(), center.z(),
-                        center
+                        beforeX, field.centerY(), beforeZ,
+                        afterX, field.centerY(), afterZ,
+                        field
                 ),
-                "segment through the center crosses the field");
+                "segment crossing the rectangular plane inside its bounds hits");
         requireTrue(VoidQuiverLogic.segmentIntersectsField(
-                        center.x(), center.y(), center.z(),
-                        center.x(), center.y(), center.z(),
-                        center
+                        afterX, field.centerY(), afterZ,
+                        beforeX, field.centerY(), beforeZ,
+                        field
                 ),
-                "zero-length segment inside the field counts as a crossing");
+                "segment crossing the rectangle from either side hits");
         requireFalse(VoidQuiverLogic.segmentIntersectsField(
-                        center.x() + VoidQuiverLogic.FIELD_RADIUS + 2.0D, center.y(), center.z(),
-                        center.x() + VoidQuiverLogic.FIELD_RADIUS + 5.0D, center.y(), center.z(),
-                        center
+                        beforeX, field.centerY(), beforeZ,
+                        field.centerX() - field.normalX() * 0.1D,
+                        field.centerY(),
+                        field.centerZ() - field.normalZ() * 0.1D,
+                        field
                 ),
-                "segment outside the field does not count");
+                "segment stopping before the rectangle does not hit");
         requireFalse(VoidQuiverLogic.segmentIntersectsField(
-                        center.x() - 3.0D, center.y() + VoidQuiverLogic.FIELD_RADIUS + 1.0D, center.z(),
-                        center.x() + 3.0D, center.y() + VoidQuiverLogic.FIELD_RADIUS + 1.0D, center.z(),
-                        center
+                        field.centerX() + field.tangentX() * (field.halfWidth() + 0.2D)
+                                - field.normalX() * 2.0D,
+                        field.centerY(),
+                        field.centerZ() + field.tangentZ() * (field.halfWidth() + 0.2D)
+                                - field.normalZ() * 2.0D,
+                        field.centerX() + field.tangentX() * (field.halfWidth() + 0.2D)
+                                + field.normalX() * 2.0D,
+                        field.centerY(),
+                        field.centerZ() + field.tangentZ() * (field.halfWidth() + 0.2D)
+                                + field.normalZ() * 2.0D,
+                        field
                 ),
-                "segment passing above the field does not count");
+                "segment crossing outside rectangle width does not hit");
+        requireFalse(VoidQuiverLogic.segmentIntersectsField(
+                        beforeX, field.centerY() + field.halfHeight() + 0.2D, beforeZ,
+                        afterX, field.centerY() + field.halfHeight() + 0.2D, afterZ,
+                        field
+                ),
+                "segment crossing above rectangle height does not hit");
+        requireFalse(VoidQuiverLogic.segmentIntersectsField(
+                        beforeX, field.centerY(), beforeZ,
+                        beforeX + field.tangentX() * 4.0D,
+                        field.centerY(),
+                        beforeZ + field.tangentZ() * 4.0D,
+                        field
+                ),
+                "segment parallel to the rectangle does not hit");
 
-        for (int yawStep = 0; yawStep < 16; yawStep++) {
-            double yaw = yawStep * (Math.PI * 2.0D / 16.0D);
+        for (int yawStep = 0; yawStep < 32; yawStep++) {
+            double yaw = yawStep * (Math.PI * 2.0D / 32.0D);
             double endX = Math.cos(yaw) * 10.0D;
             double endZ = Math.sin(yaw) * 10.0D;
-            boolean crossed = false;
-            for (VoidQuiverLogic.FieldPoint field : centers) {
+            int crossings = 0;
+            for (VoidQuiverLogic.FieldRect candidate : fields) {
                 if (VoidQuiverLogic.segmentIntersectsField(
                         0.0D, 65.62D, 0.0D,
                         endX, 65.62D, endZ,
-                        field
+                        candidate
                 )) {
-                    crossed = true;
-                    break;
+                    crossings++;
                 }
             }
-            requireTrue(crossed, "horizontal eye-level arrow crosses the ring of fields in every direction");
+            requireTrue(crossings >= 1,
+                    "horizontal eye-level arrow crosses at least one rectangular field in every direction");
         }
 
-        VoidQuiverLogic.FieldPoint[] nextTickCenters = VoidQuiverLogic.fieldCenters(
-                0.0D, 64.0D, 0.0D, 101L, 7
+        for (VoidQuiverLogic.FieldRect candidate : fields) {
+            requireFalse(VoidQuiverLogic.segmentIntersectsField(
+                            0.0D, 68.0D, 0.0D,
+                            10.0D, 68.0D, 0.0D,
+                            candidate
+                    ),
+                    "shot above the rectangular cage misses every field");
+        }
+
+        VoidQuiverLogic.FieldRect[] nextTickFields = VoidQuiverLogic.fieldRects(
+                0.0D, 64.0D, 0.0D, 101.0D, 7
         );
-        requireTrue(Math.abs(nextTickCenters[0].x() - centers[0].x()) > 1.0E-5D
-                        || Math.abs(nextTickCenters[0].z() - centers[0].z()) > 1.0E-5D,
+        requireTrue(Math.abs(nextTickFields[0].centerX() - fields[0].centerX()) > 1.0E-5D
+                        || Math.abs(nextTickFields[0].centerZ() - fields[0].centerZ()) > 1.0E-5D,
                 "fields orbit over time");
+        requireNear(-1.0D,
+                fields[0].normalX() * fields[2].normalX() + fields[0].normalZ() * fields[2].normalZ(),
+                "opposite fields face opposite directions");
 
         System.out.println("PASS: Void Quiver logic rules");
     }
