@@ -7,8 +7,9 @@ public final class VoidQuiverLogicTest {
     public static void main(String[] args) {
         requireEquals(4, VoidQuiverLogic.FIELD_COUNT, "four force fields");
         requireNear(1.75D, VoidQuiverLogic.ARROW_SPEED_MULTIPLIER, "75 percent speed increase");
-        requireNear(2.05D, VoidQuiverLogic.FIELD_WIDTH, "rectangular field width");
-        requireNear(1.5D, VoidQuiverLogic.FIELD_HEIGHT, "rectangular field height");
+        requireNear(1.025D, VoidQuiverLogic.FIELD_WIDTH, "rectangular field width");
+        requireNear(0.75D, VoidQuiverLogic.FIELD_HEIGHT, "rectangular field height");
+        requireNear(1.125D, VoidQuiverLogic.FIELD_BOTTOM_OFFSET, "rectangular field bottom offset");
 
         VoidQuiverLogic.FieldRect[] fields = VoidQuiverLogic.fieldRects(
                 0.0D, 64.0D, 0.0D, 100.0D, 7
@@ -19,10 +20,7 @@ public final class VoidQuiverLogicTest {
             requireFinite(field.centerX(), "field x is finite");
             requireFinite(field.centerY(), "field y is finite");
             requireFinite(field.centerZ(), "field z is finite");
-            requireNear(64.0D + VoidQuiverLogic.FIELD_BOTTOM_OFFSET
-                            + VoidQuiverLogic.FIELD_HEIGHT * 0.5D,
-                    field.centerY(),
-                    "field follows player height");
+            requireNear(65.5D, field.centerY(), "field keeps its center height after shrinking");
             double radius = Math.hypot(field.centerX(), field.centerZ());
             requireNear(VoidQuiverLogic.FIELD_ORBIT_RADIUS, radius, "field stays on orbit radius");
             requireNear(1.0D, Math.hypot(field.normalX(), field.normalZ()), "normal is unit length");
@@ -96,7 +94,7 @@ public final class VoidQuiverLogicTest {
                             candidate.normalZ() * distance,
                             candidate
                     ),
-                    "arrow aimed through a field center crosses its shrunken rectangle");
+                    "arrow aimed through a field center crosses its shrunk rectangle");
         }
 
         double gapYaw = VoidQuiverLogic.baseOrbitAngle(100.0D, 7)

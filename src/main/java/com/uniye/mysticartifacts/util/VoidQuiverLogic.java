@@ -3,9 +3,9 @@ package com.uniye.mysticartifacts.util;
 public final class VoidQuiverLogic {
     public static final int FIELD_COUNT = 4;
     public static final double FIELD_ORBIT_RADIUS = 2.0D;
-    public static final double FIELD_WIDTH = 2.05D;
-    public static final double FIELD_HEIGHT = 1.5D;
-    public static final double FIELD_BOTTOM_OFFSET = 0.75D;
+    public static final double FIELD_WIDTH = 1.025D;
+    public static final double FIELD_HEIGHT = 0.75D;
+    public static final double FIELD_BOTTOM_OFFSET = 1.125D;
     public static final double FIELD_ANGULAR_SPEED = 0.025D;
     public static final double ARROW_SPEED_BONUS = 0.75D;
     public static final double ARROW_SPEED_MULTIPLIER = 1.0D + ARROW_SPEED_BONUS;
