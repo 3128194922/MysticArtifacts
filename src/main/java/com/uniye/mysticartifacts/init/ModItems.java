@@ -66,6 +66,12 @@ public class ModItems {
     public static final RegistryObject<Item> VOID_QUIVER = ITEMS.register("void_quiver",
             () -> new VoidQuiverItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
 
+    public static final RegistryObject<Item> QUANTUM_KEY = ITEMS.register("quantum_key",
+            () -> new QuantumKeyItem(new Item.Properties().stacksTo(16)));
+
+    public static final RegistryObject<Item> MANDEL_BRICK = ITEMS.register("mandel_brick",
+            () -> new MandelBrickItem(new Item.Properties().stacksTo(1)));
+
     public static final RegistryObject<Item> ARTIFACT_SPIRIT = ITEMS.register("artifact_spirit",
             () -> new ArtifactSpiritItem(new Item.Properties().stacksTo(1)));
 

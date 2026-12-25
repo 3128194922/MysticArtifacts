@@ -1,5 +1,9 @@
 本mod制作了一些难以在kubejs实现的玩具，本mod由AI编写。
 
+物品补充：
+- 量子密钥 `mysticartifacts:quantum_key` / 曼德尔砖 `mysticartifacts:mandel_brick`
+  从 KubeJS 复刻迁回，旧 `rainbow:*` 存档 ID 由 `MissingMappingsHandler` 自动迁移。
+
 参考MOD：
 武士刀弹反弹幕
 https://github.com/baguchi/EnchantWithMob-Forge/tree/1.20.1

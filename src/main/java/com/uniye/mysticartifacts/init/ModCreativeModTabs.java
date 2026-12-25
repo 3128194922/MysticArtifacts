@@ -31,6 +31,8 @@ public class ModCreativeModTabs {
                         pOutput.accept(ModItems.DEATH_SCYTHE.get());
                         pOutput.accept(ModItems.SWORD_SWARM_CHARM.get());
                         pOutput.accept(ModItems.VOID_QUIVER.get());
+                        pOutput.accept(ModItems.QUANTUM_KEY.get());
+                        pOutput.accept(ModItems.MANDEL_BRICK.get());
                         pOutput.accept(ModItems.ARTIFACT_SPIRIT.get());
                         pOutput.accept(ModItems.GRIEFER_SPEAR.get());
                         pOutput.accept(ModItems.SPEAR.get());

@@ -35,6 +35,11 @@ public class ModSounds {
             () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(MysticArtifacts.MODID, "entity.flag_spear_burst")));
     public static final RegistryObject<SoundEvent> DEATH_SCYTHE_ZAP = SOUNDS.register("entity.death_scythe_zap",
             () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(MysticArtifacts.MODID, "entity.death_scythe_zap")));
+    public static final RegistryObject<SoundEvent> QUANTUM_KEY_UNLOCK = SOUNDS.register("item.quantum_key.unlock",
+            () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(MysticArtifacts.MODID, "item.quantum_key.unlock")));
+    public static final RegistryObject<SoundEvent> MANDEL_OPEN = SOUNDS.register("item.mandel.open",
+            () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(MysticArtifacts.MODID, "item.mandel.open")));
+
     public static void register(IEventBus eventBus) {
         SOUNDS.register(eventBus);
     }
