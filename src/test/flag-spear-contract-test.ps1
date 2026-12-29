@@ -14,7 +14,7 @@ $requiredFiles = @(
     'resources/assets/mysticartifacts/models/item/flag_spear_handheld.json',
     'resources/assets/mysticartifacts/models/item/flag_spear_thrown.json',
     'resources/assets/mysticartifacts/textures/item/flag_spear.png',
-    'resources/assets/mysticartifacts/textures/entity/flag_spear.png'
+    'resources/assets/mysticartifacts/textures/item/flag_spear_thrown.png'
 )
 
 foreach ($relativePath in $requiredFiles) {
@@ -96,7 +96,7 @@ if ($modelText -notmatch 'parent"\s*:\s*"mysticartifacts:item/flag_spear_handhel
 if ($handheldModelText -notmatch 'minecraft:item/handheld' -or $handheldModelText -notmatch 'mysticartifacts:item/flag_spear') {
     throw 'Flag spear hand model does not use vanilla handheld item rendering'
 }
-if ($thrownModelText -notmatch 'minecraft:item/generated' -or $thrownModelText -notmatch 'mysticartifacts:entity/flag_spear') {
+if ($thrownModelText -notmatch 'minecraft:item/generated' -or $thrownModelText -notmatch 'mysticartifacts:item/flag_spear_thrown') {
     throw 'Thrown flag spear model does not use its dedicated 32x texture with vanilla rendering'
 }
 if ($clientEventsText -notmatch 'EntityRenderers\.register\(ModEntities\.FLAG_SPEAR\.get\(\),\s*ThrownItemRenderer::new\)') {
@@ -105,7 +105,7 @@ if ($clientEventsText -notmatch 'EntityRenderers\.register\(ModEntities\.FLAG_SP
 if ($itemText -match 'FlagSpearItemRenderer|getCustomRenderer') {
     throw 'Flag spear item still installs a custom renderer'
 }
-foreach ($texture in @(@('item/flag_spear.png', 16), @('entity/flag_spear.png', 32))) {
+foreach ($texture in @(@('item/flag_spear.png', 16), @('item/flag_spear_thrown.png', 32))) {
     $texturePath = Join-Path $mainRoot ("resources/assets/mysticartifacts/textures/{0}" -f $texture[0])
     $bytes = [System.IO.File]::ReadAllBytes($texturePath)
     $width = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($bytes, 16))

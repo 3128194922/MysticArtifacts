@@ -18,7 +18,7 @@ if ($javaText -match 'software\.bernie\.geckolib|\bGeoItem\b|\bGeoModel\b|GeoIte
 
 $deathModel = Get-Content -Raw (Join-Path $repoRoot 'src/main/resources/assets/mysticartifacts/models/item/death_scythe.json') | ConvertFrom-Json
 if ($deathModel.loader -ne 'forge:separate_transforms' -or $deathModel.base.parent -ne 'minecraft:item/handheld' -or $deathModel.base.textures.layer0 -ne 'mysticartifacts:item/death_scythe_held' -or $deathModel.perspectives.gui.parent -ne 'minecraft:item/generated' -or $deathModel.perspectives.gui.textures.layer0 -ne 'mysticartifacts:item/death_scythe') {
-    throw 'Death Scythe does not split its 32x held texture from the 16x GUI icon'
+    throw 'Death Scythe does not split its 64x held texture from the 16x GUI icon'
 }
 
 $flagModel = Get-Content -Raw (Join-Path $repoRoot 'src/main/resources/assets/mysticartifacts/models/item/flag_spear.json') | ConvertFrom-Json
@@ -73,8 +73,8 @@ $heldPath = Join-Path $repoRoot 'src/main/resources/assets/mysticartifacts/textu
 $held = [System.IO.File]::ReadAllBytes($heldPath)
 $heldWidth = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($held, 16))
 $heldHeight = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($held, 20))
-if ($heldWidth -ne 32 -or $heldHeight -ne 32) {
-    throw "Death Scythe held texture must be 32x32, got ${heldWidth}x${heldHeight}"
+if ($heldWidth -ne 64 -or $heldHeight -ne 64) {
+    throw "Death Scythe held texture must be 64x64, got ${heldWidth}x${heldHeight}"
 }
 
 Write-Output 'No GeckoLib/GeoItem dependency contract: PASS'

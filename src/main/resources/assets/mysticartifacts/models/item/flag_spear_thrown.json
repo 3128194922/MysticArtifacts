@@ -2,7 +2,7 @@
   "parent": "minecraft:item/generated",
   "gui_light": "front",
   "textures": {
-    "layer0": "mysticartifacts:entity/flag_spear"
+    "layer0": "mysticartifacts:item/flag_spear_thrown"
   },
   "display": {
     "ground": {

@@ -140,12 +140,12 @@ $width = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt
 $height = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($png, 20))
 if ($width -ne 16 -or $height -ne 16) { throw "Death Scythe contract failed: replacement PNG ${width}x${height}" }
 $heldTexturePath = Join-Path $assetRoot 'textures/item/death_scythe_held.png'
-if (-not (Test-Path -LiteralPath $heldTexturePath -PathType Leaf)) { throw 'Death Scythe contract failed: missing 32x32 handheld PNG' }
+if (-not (Test-Path -LiteralPath $heldTexturePath -PathType Leaf)) { throw 'Death Scythe contract failed: missing 64x64 handheld PNG' }
 $heldPng = [System.IO.File]::ReadAllBytes($heldTexturePath)
 $heldWidth = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($heldPng, 16))
 $heldHeight = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($heldPng, 20))
-if ($heldWidth -ne 32 -or $heldHeight -ne 32) { throw "Death Scythe contract failed: held PNG ${heldWidth}x${heldHeight}" }
-Write-Output 'PASS 32x32 held texture and 16x16 GUI texture'
+if ($heldWidth -ne 64 -or $heldHeight -ne 64) { throw "Death Scythe contract failed: held PNG ${heldWidth}x${heldHeight}" }
+Write-Output 'PASS 64x64 held texture and 16x16 GUI texture'
 $soundPath = Join-Path $assetRoot 'sounds/death_scythe_zap.ogg'
 if (-not (Test-Path -LiteralPath $soundPath -PathType Leaf)) { throw 'Death Scythe contract failed: missing right-click OGG' }
 $soundBytes = [System.IO.File]::ReadAllBytes($soundPath)

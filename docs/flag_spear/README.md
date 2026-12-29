@@ -3,7 +3,7 @@
 当前运行资源使用 Minecraft 物品 JSON 和原版物品渲染器：
 
 - `textures/item/flag_spear.png`：16×16 物品栏与手持图标。
-- `textures/entity/flag_spear.png`：32×32 投掷实体贴图。
+- `textures/item/flag_spear_thrown.png`：32×32 投掷实体贴图，供原版物品图集使用。
 - `models/item/flag_spear.json`：原版 handheld 模型入口；带 `mysticartifacts:thrown` 物品属性时切换到投掷贴图模型。
 - `models/item/flag_spear_handheld.json`：原版 handheld 显示变换。
 - `models/item/flag_spear_thrown.json`：原版 generated 贴图模型，由 `ThrownItemRenderer` 绘制。
