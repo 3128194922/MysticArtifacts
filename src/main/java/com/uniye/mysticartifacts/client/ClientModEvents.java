@@ -17,7 +17,6 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.monster.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
@@ -26,7 +25,6 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
 
-import java.util.function.Consumer;
 
 @Mod.EventBusSubscriber(
         modid = MysticArtifacts.MODID,
@@ -35,20 +33,6 @@ import java.util.function.Consumer;
 )
 public final class ClientModEvents {
     private ClientModEvents() {
-    }
-
-    public static void registerDeathScytheRenderer(Consumer<IClientItemExtensions> consumer) {
-        consumer.accept(new IClientItemExtensions() {
-            private DeathScytheRenderer renderer;
-
-            @Override
-            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (renderer == null) {
-                    renderer = new DeathScytheRenderer();
-                }
-                return renderer;
-            }
-        });
     }
 
     @SubscribeEvent

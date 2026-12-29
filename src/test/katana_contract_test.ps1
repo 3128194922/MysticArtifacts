@@ -7,6 +7,7 @@ $slashPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/entity/
 $circlePath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/entity/KatanaCircleSlashEntity.java'
 $entitiesPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/init/ModEntities.java'
 $mainPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/MysticArtifacts.java'
+$clientModEventsPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/ClientModEvents.java'
 $modelPath = Join-Path $projectRoot 'main/resources/assets/mysticartifacts/models/item/katana.json'
 $mixinPath = Join-Path $projectRoot 'main/resources/mysticartifacts.mixins.json'
 $slashTexturePath = Join-Path $projectRoot 'main/resources/assets/mysticartifacts/textures/entity/katana_slash.png'
@@ -20,7 +21,7 @@ $eventsText = Get-Content -Raw $eventsPath
 $slashText = if (Test-Path $slashPath) { Get-Content -Raw $slashPath } else { '' }
 $circleText = if (Test-Path $circlePath) { Get-Content -Raw $circlePath } else { '' }
 $entitiesText = Get-Content -Raw $entitiesPath
-$mainText = Get-Content -Raw $mainPath
+$clientModEventsText = Get-Content -Raw $clientModEventsPath
 $modelText = Get-Content -Raw $modelPath
 $mixinText = Get-Content -Raw $mixinPath
 $meshText = if (Test-Path $meshPath) { Get-Content -Raw $meshPath } else { '' }
@@ -34,8 +35,8 @@ if ($itemText -match 'applyDirectHealthCost') {
 if ($itemText -notmatch 'KatanaState\.addEnergy') {
     $failures.Add('MuramasaItem does not delegate energy changes to KatanaState')
 }
-if ($eventsText -notmatch 'KatanaState\.addEnergy\(stack, KatanaState\.BLOCK_ENERGY\)') {
-    $failures.Add('KatanaEvents does not restore 10 energy for a successful block')
+if ($eventsText -notmatch 'KatanaState\.addEnergy\(usedStack, KatanaState\.CHARGE_PER_PARRY\)') {
+    $failures.Add('KatanaEvents does not restore configured energy for a successful parry')
 }
 if (-not (Test-Path $slashPath) -or $slashText -notmatch 'playerAttack') {
     $failures.Add('KatanaSlashEntity is missing or does not use playerAttack damage')
@@ -49,11 +50,8 @@ if ($entitiesText -notmatch 'KATANA_SLASH' -or $entitiesText -notmatch 'KATANA_C
 if ($itemText -notmatch 'KatanaSlashEntity\.createDash') {
     $failures.Add('MuramasaItem does not create the dash slash entity')
 }
-if ($itemText -notmatch 'KatanaCircleSlashEntity\.create') {
-    $failures.Add('MuramasaItem does not create the circle slash entity')
-}
-if ($itemText -notmatch 'triggerOpenSlash') {
-    $failures.Add('MuramasaItem does not expose the open slash trigger')
+if ($itemText -notmatch 'KatanaState\.openGhost\(stack, level\)') {
+    $failures.Add('MuramasaItem does not open its demon form after a full-charge dash')
 }
 if ($eventsText -notmatch 'AttackEntityEvent') {
     $failures.Add('KatanaEvents does not handle open left-click entity attacks')
@@ -61,8 +59,8 @@ if ($eventsText -notmatch 'AttackEntityEvent') {
 if (-not (Test-Path $slashTexturePath) -or -not (Test-Path $sheathedTexturePath)) {
     $failures.Add('Katana slash or sheathed texture resource is missing')
 }
-if ($mainText -notmatch 'EntityRenderers\.register\(ModEntities\.KATANA_SLASH' -or
-    $mainText -notmatch 'EntityRenderers\.register\(ModEntities\.KATANA_CIRCLE_SLASH') {
+if ($clientModEventsText -notmatch 'EntityRenderers\.register\(ModEntities\.KATANA_SLASH' -or
+    $clientModEventsText -notmatch 'EntityRenderers\.register\(ModEntities\.KATANA_CIRCLE_SLASH') {
     $failures.Add('Katana entity renderers are not registered')
 }
 if ($meshText -notmatch 'renderHalfMoonLayer' -or $meshText -notmatch 'uvOffset' -or
@@ -80,13 +78,13 @@ if ($circleText -notmatch 'getRotationOffset' -or $circleText -notmatch 'getRota
 if ($rendererText -notmatch 'baseAlpha' -or $rendererText -notmatch 'renderHalfMoonLayer') {
     $failures.Add('Katana slash renderer does not render the four-layer half-moon animation')
 }
-if ($circleRendererText -notmatch 'baseAlpha' -or $circleRendererText -notmatch 'renderHalfMoonLayer') {
-    $failures.Add('Katana circle renderer does not render the four-layer half-moon animation')
+if ($circleRendererText -notmatch 'float alpha\s*=\s*opening \* closing \* pulse' -or $circleRendererText -notmatch 'renderHalfMoonLayer') {
+    $failures.Add('Katana circle renderer does not render its pulsing half-moon core')
 }
 if ($mixinText -notmatch 'KatanaModelMixin' -or $mixinText -notmatch 'KatanaRenderMixin') {
     $failures.Add('Katana first-person guard mixins are not enabled')
 }
-if ($slashText -notmatch 'if \(!this\.level\(\)\.isClientSide\)') {
+if ($slashText -notmatch 'boolean serverSide\s*=\s*!this\.level\(\)\.isClientSide' -or $slashText -notmatch 'if \(serverSide\)') {
     $failures.Add('Katana slash entity can be discarded on the client before it renders')
 }
 if ($circleText -notmatch 'if \(!this\.level\(\)\.isClientSide\)') {

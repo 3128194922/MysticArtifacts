@@ -1,18 +1,6 @@
 {
-  "loader": "forge:separate_transforms",
-  "gui_light": "front",
+  "parent": "minecraft:item/generated",
   "textures": {
-    "particle": "mysticartifacts:item/death_scythe"
-  },
-  "base": {
-    "parent": "mysticartifacts:item/death_scythe_handheld"
-  },
-  "perspectives": {
-    "gui": {
-      "parent": "minecraft:item/generated",
-      "textures": {
-        "layer0": "mysticartifacts:item/death_scythe_icon"
-      }
-    }
+    "layer0": "mysticartifacts:item/death_scythe"
   }
 }
