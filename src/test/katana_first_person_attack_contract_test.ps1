@@ -8,8 +8,8 @@ if ($itemText -match 'applyForgeHandTransform') {
     throw 'MuramasaItem still overrides Forge first-person hand transforms and can bypass the vanilla sword attack animation'
 }
 
-if ($itemText -notmatch 'getCustomRenderer') {
-    throw 'MuramasaItem lost its custom Geo item renderer registration'
+if ($itemText -match 'getCustomRenderer') {
+    throw 'MuramasaItem must use the vanilla item renderer for first-person attacks'
 }
 
 Write-Output 'katana first-person attack contract: PASS'

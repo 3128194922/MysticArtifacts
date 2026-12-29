@@ -1,10 +1,11 @@
 {
   "loader": "forge:separate_transforms",
+  "gui_light": "front",
   "textures": {
     "particle": "mysticartifacts:item/death_scythe"
   },
   "base": {
-    "parent": "minecraft:item/handheld",
+    "parent": "mysticartifacts:item/weapon_handheld",
     "textures": {
       "layer0": "mysticartifacts:item/death_scythe_held"
     }

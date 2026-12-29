@@ -127,8 +127,8 @@ foreach ($relativePath in @(
 Write-Output 'PASS common Java comment-stripped client/example scan (3 files)'
 
 $model = Read-Required 'main/resources/assets/mysticartifacts/models/item/death_scythe.json' | ConvertFrom-Json
-if ($model.loader -ne 'forge:separate_transforms' -or $model.base.parent -ne 'minecraft:item/handheld' -or $model.base.textures.layer0 -ne 'mysticartifacts:item/death_scythe_held' -or $model.perspectives.gui.parent -ne 'minecraft:item/generated' -or $model.perspectives.gui.textures.layer0 -ne 'mysticartifacts:item/death_scythe') {
-    throw 'Death Scythe contract failed: 32x handheld and 16x GUI textures are not split'
+if ($model.loader -ne 'forge:separate_transforms' -or $model.base.parent -ne 'mysticartifacts:item/weapon_handheld' -or $model.base.textures.layer0 -ne 'mysticartifacts:item/death_scythe_held' -or $model.perspectives.gui.parent -ne 'minecraft:item/generated' -or $model.perspectives.gui.textures.layer0 -ne 'mysticartifacts:item/death_scythe') {
+    throw 'Death Scythe contract failed: 64x handheld and 16x GUI textures are not split'
 }
 $texturePath = Join-Path $assetRoot 'textures/item/death_scythe.png'
 if (-not (Test-Path -LiteralPath $texturePath -PathType Leaf)) { throw 'Death Scythe contract failed: missing PNG' }

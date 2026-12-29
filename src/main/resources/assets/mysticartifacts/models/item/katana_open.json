@@ -1,6 +1,21 @@
 {
-  "parent": "item/handheld",
+  "loader": "forge:separate_transforms",
+  "gui_light": "front",
   "textures": {
-    "layer0": "mysticartifacts:item/katana"
+    "particle": "mysticartifacts:item/katana"
+  },
+  "base": {
+    "parent": "mysticartifacts:item/weapon_handheld",
+    "textures": {
+      "layer0": "mysticartifacts:item/katana_held"
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "mysticartifacts:item/katana"
+      }
+    }
   }
 }
