@@ -51,6 +51,7 @@ $clientEvents = Read-Required 'main/java/com/uniye/mysticartifacts/client/Client
 $sounds = Read-Required 'main/java/com/uniye/mysticartifacts/init/ModSounds.java'
 $soundsJson = Read-Required 'main/resources/assets/mysticartifacts/sounds.json'
 $modelJson = Read-Required 'main/resources/assets/mysticartifacts/models/item/death_scythe.json'
+$handheldModelJson = Read-Required 'main/resources/assets/mysticartifacts/models/item/death_scythe_handheld.json'
 
 Require-Match $items 'DEATH_SCYTHE\s*=\s*ITEMS\.register\("death_scythe"' 'item registry ID'
 Require-Match $items 'new DeathScytheItem\(new Item\.Properties\(\)\.stacksTo\(1\)\)' 'item registry factory'
@@ -118,8 +119,8 @@ Require-Match $outlineRenderer 'getMainHandItem\(\)|getOffhandItem\(\)' 'target 
 Require-Match $outlineRenderer 'dispatcher\.render\(target,\s*targetPosition\.x,\s*targetPosition\.y,\s*targetPosition\.z' 'target outline uses interpolated camera-relative entity render'
 Require-Match $sounds 'DEATH_SCYTHE_ZAP\s*=\s*SOUNDS\.register\("entity\.death_scythe_zap"' 'death scythe sound registry'
 Require-Match $soundsJson '"entity\.death_scythe_zap"' 'death scythe sound json event'
-Require-Match $modelJson '"thirdperson_righthand"\s*:\s*\{\s*"rotation"\s*:\s*\[0,\s*-90,\s*0\]' 'third-person right-hand direction'
-Require-Match $modelJson '"thirdperson_lefthand"\s*:\s*\{\s*"rotation"\s*:\s*\[0,\s*90,\s*0\]' 'third-person left-hand direction'
+Require-Match $handheldModelJson '"thirdperson_righthand"\s*:\s*\{\s*"rotation"\s*:\s*\[0,\s*-90,\s*0\]' 'third-person right-hand direction'
+Require-Match $handheldModelJson '"thirdperson_lefthand"\s*:\s*\{\s*"rotation"\s*:\s*\[0,\s*90,\s*0\]' 'third-person left-hand direction'
 Require-Match $item 'if \(level\.isClientSide\)' 'logical client gate'
 Require-Match $item 'level instanceof ServerLevel serverLevel' 'server level gate'
 Require-Match $item 'target\.hurt\(level\.damageSources\(\)\.playerAttack\(player\),\s*damage\)' 'server attack damage'
@@ -141,6 +142,7 @@ Write-Output 'PASS common Java comment-stripped client/example scan (3 files)'
 $geo = Read-Required 'main/resources/assets/mysticartifacts/geo/death_scythe.geo.json' | ConvertFrom-Json
 $animation = Read-Required 'main/resources/assets/mysticartifacts/animations/death_scythe.animation.json' | ConvertFrom-Json
 $model = Read-Required 'main/resources/assets/mysticartifacts/models/item/death_scythe.json' | ConvertFrom-Json
+$handheldModel = Read-Required 'main/resources/assets/mysticartifacts/models/item/death_scythe_handheld.json' | ConvertFrom-Json
 $geometry = @($geo.'minecraft:geometry')
 if ($geometry.Count -ne 1 -or $geometry[0].description.identifier -ne 'geometry.death_scythe') {
     throw 'Death Scythe contract failed: Geo identifier'
@@ -181,8 +183,11 @@ $slashAnimation = $animation.animations.PSObject.Properties['animation.death_scy
 if ($slashAnimation.loop -ne $false) {
     throw 'Death Scythe contract failed: slash animation must set loop=false'
 }
-if ($model.parent -ne 'builtin/entity' -or $model.textures.particle -ne 'mysticartifacts:item/death_scythe') {
-    throw 'Death Scythe contract failed: item model resource'
+if ($model.loader -ne 'forge:separate_transforms' -or $model.base.parent -ne 'mysticartifacts:item/death_scythe_handheld' -or $model.perspectives.gui.parent -ne 'minecraft:item/generated' -or $model.perspectives.gui.textures.layer0 -ne 'mysticartifacts:item/death_scythe_icon') {
+    throw 'Death Scythe contract failed: separate GUI icon and held model'
+}
+if ($handheldModel.parent -ne 'builtin/entity' -or $handheldModel.textures.particle -ne 'mysticartifacts:item/death_scythe') {
+    throw 'Death Scythe contract failed: held model resource'
 }
 $texturePath = Join-Path $assetRoot 'textures/item/death_scythe.png'
 if (-not (Test-Path -LiteralPath $texturePath -PathType Leaf)) { throw 'Death Scythe contract failed: missing PNG' }
@@ -194,6 +199,16 @@ $width = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt
 $height = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($png, 20))
 if ($width -ne 64 -or $height -ne 64) { throw "Death Scythe contract failed: PNG ${width}x${height}" }
 Write-Output "PASS JSON/Geo/animation/PNG (5 bones, ${width}x${height})"
+$iconPath = Join-Path $assetRoot 'textures/item/death_scythe_icon.png'
+if (-not (Test-Path -LiteralPath $iconPath -PathType Leaf)) { throw 'Death Scythe contract failed: missing 16x16 inventory icon' }
+$iconPng = [System.IO.File]::ReadAllBytes($iconPath)
+if ($iconPng.Length -lt 24 -or [System.BitConverter]::ToString($iconPng[0..7]) -ne '89-50-4E-47-0D-0A-1A-0A') {
+    throw 'Death Scythe contract failed: invalid inventory icon PNG signature'
+}
+$iconWidth = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($iconPng, 16))
+$iconHeight = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($iconPng, 20))
+if ($iconWidth -ne 16 -or $iconHeight -ne 16) { throw "Death Scythe contract failed: inventory icon PNG ${iconWidth}x${iconHeight}" }
+Write-Output 'PASS 16x16 inventory icon'
 $soundPath = Join-Path $assetRoot 'sounds/death_scythe_zap.ogg'
 if (-not (Test-Path -LiteralPath $soundPath -PathType Leaf)) { throw 'Death Scythe contract failed: missing right-click OGG' }
 $soundBytes = [System.IO.File]::ReadAllBytes($soundPath)
