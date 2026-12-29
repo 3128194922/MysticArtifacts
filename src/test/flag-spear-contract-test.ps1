@@ -10,7 +10,11 @@ $requiredFiles = @(
     'java/com/uniye/mysticartifacts/client/flag/FlagSpearClientState.java',
     'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderer.java',
     'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderTypes.java',
-    'resources/assets/mysticartifacts/models/item/flag_spear.json'
+    'java/com/uniye/mysticartifacts/client/render/FlagSpearEntityRenderer.java',
+    'resources/assets/mysticartifacts/models/item/flag_spear.json',
+    'resources/assets/mysticartifacts/models/item/flag_spear_handheld.json',
+    'resources/assets/mysticartifacts/textures/item/flag_spear.png',
+    'resources/assets/mysticartifacts/textures/entity/flag_spear.png'
 )
 
 foreach ($relativePath in $requiredFiles) {
@@ -29,6 +33,8 @@ $stateText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifac
 $rendererText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderer.java')
 $renderTypesText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderTypes.java')
 $modelText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/models/item/flag_spear.json')
+$handheldModelText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/models/item/flag_spear_handheld.json')
+$entityRendererText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/render/FlagSpearEntityRenderer.java')
 $zhText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/lang/zh_cn.json')
 $enText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/lang/en_us.json')
 
@@ -47,14 +53,14 @@ if ($eventText -notmatch 'AttackEntityEvent' -or $eventText -notmatch 'ServerPla
 if ($eventText -notmatch 'getMainHandItem\(\)' -or $eventText -notmatch 'stack\.is\(ModItems\.FLAG_SPEAR\.get\(\)\)') {
     throw 'Flag spear event does not check the main-hand item'
 }
-if ($eventText -notmatch 'RANGE\s*=\s*5\.0D' -or $eventText -notmatch 'getBoundingBox\(\)\.inflate\(RANGE\)') {
-    throw 'Flag spear event does not use the five-block search radius'
+if ($eventText -notmatch 'Config\.FlagSpearBurstRange\s*\*\s*CHARGE_RANGE_MULTIPLIER' -or $eventText -notmatch 'getBoundingBox\(\)\.inflate\(range\)') {
+    throw 'Flag spear event does not use the configured charged search radius'
 }
 if ($eventText -notmatch 'candidate\s*!=\s*primaryTarget') {
     throw 'Flag spear event does not exclude the primary target'
 }
-if ($eventText -notmatch 'damageSources\(\)\.playerAttack\(player\)') {
-    throw 'Flag spear event does not use player attack damage source'
+if ($eventText -notmatch 'ModDamageTypes\.getSource\(player\.level\(\),\s*ModDamageTypes\.SPEAR,\s*player,\s*player\)') {
+    throw 'Flag spear event does not use the spear damage source'
 }
 if ($eventText -notmatch 'FlagSpearTrailPacket\.send') {
     throw 'Flag spear event does not send the trail packet'
@@ -83,8 +89,14 @@ if ($renderTypesText -notmatch 'NO_DEPTH_TEST' -or $renderTypesText -notmatch 'C
 if ($rendererText -notmatch 'color\(255,\s*0,\s*0') {
     throw 'Flag spear render type is not red'
 }
-if ($modelText -notmatch 'mysticartifacts:item/spear') {
-    throw 'Flag spear model does not reuse the spear texture'
+if ($modelText -notmatch 'forge:separate_transforms' -or $modelText -notmatch 'minecraft:item/generated' -or $modelText -notmatch 'mysticartifacts:item/flag_spear') {
+    throw 'Flag spear model does not separate its inventory icon from 3D transforms'
+}
+if ($handheldModelText -notmatch 'builtin/entity' -or $handheldModelText -notmatch 'mysticartifacts:item/flag_spear') {
+    throw 'Flag spear hand model does not reference its own texture'
+}
+if ($entityRendererText -notmatch 'textures/entity/flag_spear\.png' -or $entityRendererText -notmatch 'strip\(') {
+    throw 'Thrown flag spear renderer does not use its dedicated texture and flag geometry'
 }
 if ($zhText -notmatch 'item\.mysticartifacts\.flag_spear.*旗枪') {
     throw 'Missing Chinese flag spear translation'
