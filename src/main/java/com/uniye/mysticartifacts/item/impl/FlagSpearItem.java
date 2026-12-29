@@ -1,7 +1,6 @@
 package com.uniye.mysticartifacts.item.impl;
 
 import com.uniye.mysticartifacts.Config;
-import com.uniye.mysticartifacts.client.render.FlagSpearItemRenderer;
 import com.uniye.mysticartifacts.entity.FlagSpearEntity;
 import com.uniye.mysticartifacts.init.ModItems;
 import com.uniye.mysticartifacts.network.FlagSpearChargeSyncPacket;
@@ -153,16 +152,6 @@ public class FlagSpearItem extends SwordItem {
     @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
         consumer.accept(new IClientItemExtensions() {
-            private FlagSpearItemRenderer renderer;
-
-            @Override
-            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (renderer == null) {
-                    renderer = new FlagSpearItemRenderer();
-                }
-                return renderer;
-            }
-
             @Override
             public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
                 return HumanoidModel.ArmPose.ITEM;

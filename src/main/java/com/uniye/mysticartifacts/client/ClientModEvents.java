@@ -4,13 +4,14 @@ import static com.uniye.mysticartifacts.MysticArtifacts.MODID;
 
 import com.uniye.mysticartifacts.MysticArtifacts;
 import com.uniye.mysticartifacts.client.event.SurvivalJadeClientHandler;
-import com.uniye.mysticartifacts.client.model.FlagSpearModel;
 import com.uniye.mysticartifacts.client.render.*;
 import com.uniye.mysticartifacts.init.ModEntities;
 import com.uniye.mysticartifacts.init.ModItems;
 import com.uniye.mysticartifacts.item.impl.MuramasaItem;
+import com.uniye.mysticartifacts.item.impl.FlagSpearItem;
 import com.uniye.mysticartifacts.item.impl.WitchPotItem;
 import net.minecraft.client.renderer.entity.EntityRenderers;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.monster.Zombie;
@@ -18,7 +19,6 @@ import net.minecraft.world.entity.monster.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
-import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -45,11 +45,6 @@ public final class ClientModEvents {
     }
 
     @SubscribeEvent
-    public static void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(FlagSpearModel.LAYER_LOCATION, FlagSpearModel::createBodyLayer);
-    }
-
-    @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event)
     {
         EntityRenderers.register(ModEntities.SCULK_ARROW.get(), ctx -> new ModArrowRenderer(ctx, "sculk_arrow"));
@@ -60,7 +55,7 @@ public final class ClientModEvents {
         EntityRenderers.register(ModEntities.TNT_ARROW.get(), ctx -> new ModArrowRenderer(ctx, "tnt_arrow"));
         EntityRenderers.register(ModEntities.ENDER_KUNAI.get(), ctx -> new ModArrowRenderer(ctx, "kunai"));
         EntityRenderers.register(ModEntities.POKER_CARD.get(), PokerCardRenderer::new);
-        EntityRenderers.register(ModEntities.FLAG_SPEAR.get(), FlagSpearEntityRenderer::new);
+        EntityRenderers.register(ModEntities.FLAG_SPEAR.get(), ThrownItemRenderer::new);
 
         EntityRenderers.register(ModEntities.TWO_DRAGONS_PLAY_BALL.get(), TwoDragonsPlayBallRenderer::new);
         EntityRenderers.register(ModEntities.TWO_DRAGONS_FAN.get(), TwoDragonsFanRenderer::new);
@@ -77,6 +72,11 @@ public final class ClientModEvents {
                 ModItems.KATANA.get(),
                 new ResourceLocation(MODID, "open"),
                 (stack, level, holder, seed) -> MuramasaItem.isOpen(stack, level) ? 1.0F : 0.0F
+        ));
+        event.enqueueWork(() -> ItemProperties.register(
+                ModItems.FLAG_SPEAR.get(),
+                new ResourceLocation(MODID, "thrown"),
+                (stack, level, holder, seed) -> FlagSpearItem.isThrownMarker(stack) ? 1.0F : 0.0F
         ));
         event.enqueueWork(() -> ItemProperties.register(
                 ModItems.WITCH_POT.get(),

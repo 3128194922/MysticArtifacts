@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:item/generated",
+  "gui_light": "front",
+  "textures": {
+    "layer0": "mysticartifacts:entity/flag_spear"
+  },
+  "display": {
+    "ground": {
+      "rotation": [0, 0, -30],
+      "translation": [0, 1.5, 0],
+      "scale": [0.55, 0.55, 0.55]
+    }
+  }
+}

@@ -1,18 +1,12 @@
 {
-  "loader": "forge:separate_transforms",
-  "gui_light": "front",
+  "parent": "mysticartifacts:item/flag_spear_handheld",
   "textures": {
     "particle": "mysticartifacts:item/flag_spear"
   },
-  "base": {
-    "parent": "mysticartifacts:item/flag_spear_handheld"
-  },
-  "perspectives": {
-    "gui": {
-      "parent": "minecraft:item/generated",
-      "textures": {
-        "layer0": "mysticartifacts:item/flag_spear"
-      }
+  "overrides": [
+    {
+      "predicate": {"mysticartifacts:thrown": 1},
+      "model": "mysticartifacts:item/flag_spear_thrown"
     }
-  }
+  ]
 }

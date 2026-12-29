@@ -1,8 +1,8 @@
 {
-  "parent": "builtin/entity",
+  "parent": "minecraft:item/handheld",
   "gui_light": "front",
   "textures": {
-    "particle": "mysticartifacts:item/flag_spear"
+    "layer0": "mysticartifacts:item/flag_spear"
   },
   "display": {
     "thirdperson_righthand": {

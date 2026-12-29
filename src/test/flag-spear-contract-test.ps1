@@ -10,9 +10,9 @@ $requiredFiles = @(
     'java/com/uniye/mysticartifacts/client/flag/FlagSpearClientState.java',
     'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderer.java',
     'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderTypes.java',
-    'java/com/uniye/mysticartifacts/client/render/FlagSpearEntityRenderer.java',
     'resources/assets/mysticartifacts/models/item/flag_spear.json',
     'resources/assets/mysticartifacts/models/item/flag_spear_handheld.json',
+    'resources/assets/mysticartifacts/models/item/flag_spear_thrown.json',
     'resources/assets/mysticartifacts/textures/item/flag_spear.png',
     'resources/assets/mysticartifacts/textures/entity/flag_spear.png'
 )
@@ -32,9 +32,10 @@ $handlerText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartif
 $stateText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/flag/FlagSpearClientState.java')
 $rendererText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderer.java')
 $renderTypesText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderTypes.java')
+$clientEventsText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/ClientModEvents.java')
 $modelText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/models/item/flag_spear.json')
 $handheldModelText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/models/item/flag_spear_handheld.json')
-$entityRendererText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/render/FlagSpearEntityRenderer.java')
+$thrownModelText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/models/item/flag_spear_thrown.json')
 $zhText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/lang/zh_cn.json')
 $enText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/lang/en_us.json')
 
@@ -89,14 +90,29 @@ if ($renderTypesText -notmatch 'NO_DEPTH_TEST' -or $renderTypesText -notmatch 'C
 if ($rendererText -notmatch 'color\(255,\s*0,\s*0') {
     throw 'Flag spear render type is not red'
 }
-if ($modelText -notmatch 'forge:separate_transforms' -or $modelText -notmatch 'minecraft:item/generated' -or $modelText -notmatch 'mysticartifacts:item/flag_spear') {
-    throw 'Flag spear model does not separate its inventory icon from 3D transforms'
+if ($modelText -notmatch 'parent"\s*:\s*"mysticartifacts:item/flag_spear_handheld' -or $modelText -notmatch 'mysticartifacts:thrown' -or $modelText -notmatch 'mysticartifacts:item/flag_spear_thrown') {
+    throw 'Flag spear model does not use vanilla item models for hand and thrown contexts'
 }
-if ($handheldModelText -notmatch 'builtin/entity' -or $handheldModelText -notmatch 'mysticartifacts:item/flag_spear') {
-    throw 'Flag spear hand model does not reference its own texture'
+if ($handheldModelText -notmatch 'minecraft:item/handheld' -or $handheldModelText -notmatch 'mysticartifacts:item/flag_spear') {
+    throw 'Flag spear hand model does not use vanilla handheld item rendering'
 }
-if ($entityRendererText -notmatch 'textures/entity/flag_spear\.png' -or $entityRendererText -notmatch 'strip\(') {
-    throw 'Thrown flag spear renderer does not use its dedicated texture and flag geometry'
+if ($thrownModelText -notmatch 'minecraft:item/generated' -or $thrownModelText -notmatch 'mysticartifacts:entity/flag_spear') {
+    throw 'Thrown flag spear model does not use its dedicated 32x texture with vanilla rendering'
+}
+if ($clientEventsText -notmatch 'EntityRenderers\.register\(ModEntities\.FLAG_SPEAR\.get\(\),\s*ThrownItemRenderer::new\)') {
+    throw 'Flag spear entity is not registered with the vanilla ThrownItemRenderer'
+}
+if ($itemText -match 'FlagSpearItemRenderer|getCustomRenderer') {
+    throw 'Flag spear item still installs a custom renderer'
+}
+foreach ($texture in @(@('item/flag_spear.png', 16), @('entity/flag_spear.png', 32))) {
+    $texturePath = Join-Path $mainRoot ("resources/assets/mysticartifacts/textures/{0}" -f $texture[0])
+    $bytes = [System.IO.File]::ReadAllBytes($texturePath)
+    $width = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($bytes, 16))
+    $height = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($bytes, 20))
+    if ($width -ne $texture[1] -or $height -ne $texture[1]) {
+        throw "Flag spear texture $($texture[0]) must be $($texture[1])x$($texture[1])"
+    }
 }
 if ($zhText -notmatch 'item\.mysticartifacts\.flag_spear.*旗枪') {
     throw 'Missing Chinese flag spear translation'
