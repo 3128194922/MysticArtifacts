@@ -8,6 +8,18 @@
     "parent": "mysticartifacts:item/weapon_handheld",
     "textures": {
       "layer0": "mysticartifacts:item/death_scythe_held"
+    },
+    "display": {
+      "thirdperson_righthand": {
+        "rotation": [0, -90, 55],
+        "translation": [0, 4, 0.5],
+        "scale": [2, 2, 2]
+      },
+      "thirdperson_lefthand": {
+        "rotation": [0, 90, -55],
+        "translation": [0, 4, 0.5],
+        "scale": [2, 2, 2]
+      }
     }
   },
   "perspectives": {
