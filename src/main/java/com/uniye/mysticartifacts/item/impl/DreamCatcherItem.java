@@ -17,6 +17,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
@@ -30,6 +31,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.piston.MovingPistonBlock;
 import net.minecraft.world.level.block.piston.PistonHeadBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -181,6 +183,12 @@ public class DreamCatcherItem extends Item {
         }
         stack.getOrCreateTag().put(TAG_CAPTURED, captured);
 
+        // 捕获数据已经写进物品；移除方块前必须清空现场方块实体里的存储。
+        // 原版容器方块（箱子、木桶、漏斗、熔炉、发射器、酿造台、雕纹书架、营火、讲台、唱片机等）
+        // 会在 onRemove 里无条件把内容倒出/弹出，与 destroyBlock 的掉落开关无关；
+        // 不清空就会「地上掉一份、网里还存一份」，形成复制。
+        clearLiveStorage(blockEntity);
+
         level.playSound(null, pos, state.getSoundType().getBreakSound(), SoundSource.PLAYERS, 1.2F, 0.8F);
         level.playSound(null, pos, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.1F, 0.6F);
         Vec3 center = pos.getCenter();
@@ -235,6 +243,25 @@ public class DreamCatcherItem extends Item {
             player.swing(context.getHand(), true);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * 清空方块实体里尚未被取走的存储，但不动已经保存到物品上的捕获 NBT。
+     *
+     * <p>战利品表容器（未开启的奖励箱等）在 {@code getItem}/{@code removeItem} 时会自动抽取内容，
+     * 所以先摘掉活体战利品表，再清空物品槽；这样 {@code onRemove} 里的
+     * {@code Containers.dropContents} 只会看到空格子，不会生成掉落。
+     */
+    private static void clearLiveStorage(@Nullable BlockEntity blockEntity) {
+        if (blockEntity == null) {
+            return;
+        }
+        if (blockEntity instanceof RandomizableContainerBlockEntity randomizable) {
+            randomizable.setLootTable(null, 0L);
+        }
+        if (blockEntity instanceof Clearable clearable) {
+            clearable.clearContent();
+        }
     }
 
     private static boolean isSafeToCapture(BlockState state) {
