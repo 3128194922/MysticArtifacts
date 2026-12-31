@@ -93,14 +93,18 @@ public final class FlagSpearRenderer {
                 }
                 continue;
             }
-            if (ageTicks < 0.0D || ageTicks > stage.totalTicks() + FlagSpearSwingTimeline.FX_FADE_TICKS) continue;
-
             float age = (float) ageTicks;
+            if (!FlagSpearSwingTimeline.fxAlive(stage, age)) continue;
+            boolean local = !fx.planted() && minecraft.options.getCameraType().isFirstPerson()
+                    && camera.getEntity() == minecraft.player && minecraft.player != null
+                    && fx.sourceEntityId() == minecraft.player.getId();
+            Camera aimCamera = local ? camera : null;
             int samples = FlagSpearTrailProfile.samplesForDistance(distSqr);
             float distanceFade = distSqr > FlagSpearTrailProfile.MID_DISTANCE_SQR ? 0.6F : 1.0F;
-            float quiet = fx.quiet() ? 0.5F : 1.0F;
+            // quiet 表示没有额外的范围命中；单体挥击仍保留清晰的枪芒。
+            float quiet = fx.quiet() ? (fx.charged() ? 0.86F : 0.5F) : 1.0F;
             float intensity = quiet * distanceFade * (fx.charged() ? 1.05F : 1.0F)
-                    * (stage == Stage.FINISHER ? 1.12F : 1.0F);
+                    * (stage == Stage.FINISHER ? 1.12F : 1.0F) * (local ? 0.84F : 1.0F);
             float tailFade = age > stage.actionTicks() + FlagSpearSwingTimeline.FX_HOLD_TICKS
                     ? 1.0F - FlagSpearSwingTimeline.clamp01(
                     (age - stage.actionTicks() - FlagSpearSwingTimeline.FX_HOLD_TICKS)
@@ -114,35 +118,35 @@ public final class FlagSpearRenderer {
             float head = WINDOW[1];
             if (head - tail <= 0.01F) continue;
 
-            float innerRatio = FlagSpearTrailProfile.innerRadiusRatio(stage);
+            float innerRatio = local ? 0.68F : FlagSpearTrailProfile.innerRadiusRatio(stage);
 
             // Layer 2：赤红外缘（常规透明混合）
             drawRibbon(buffer.getBuffer(FlagSpearRenderTypes.slashRed()), pose, fx, stage, tail, head, samples,
                     innerRatio, FlagSpearTrailProfile.OUTER_OVERSHOOT, 1.0F * intensity * tailFade,
-                    1F, 1F, 1F, 1.0F, false);
+                    1F, 1F, 1F, 1.0F, false, aimCamera);
             drewRed = true;
 
             // Layer 3：鎏金笔触（加法混合）
             drawRibbon(buffer.getBuffer(FlagSpearRenderTypes.slashGold()), pose, fx, stage, tail, head, samples,
                     innerRatio + 0.03F, FlagSpearTrailProfile.OUTER_OVERSHOOT * 0.99F,
-                    0.95F * intensity * tailFade, 1F, 1F, 1F, 0.7F, false);
+                    0.95F * intensity * tailFade, 1F, 1F, 1F, 0.7F, false, aimCamera);
             drewGold = true;
 
             // Layer 4：白热核心（加法混合，宽度按 CORE_WIDTH_RATIO 取赤红层一半）
-            float coreMargin = (1.0F - FlagSpearTrailProfile.CORE_WIDTH_RATIO) * 0.5F * (0.25F);
+            float coreMargin = (1.0F - FlagSpearTrailProfile.CORE_WIDTH_RATIO) * 0.5F;
             drawRibbon(buffer.getBuffer(FlagSpearRenderTypes.slashCore()), pose, fx, stage, tail, head, samples,
                     innerRatio + (FlagSpearTrailProfile.OUTER_OVERSHOOT - innerRatio) * coreMargin,
                     FlagSpearTrailProfile.OUTER_OVERSHOOT
                             - (FlagSpearTrailProfile.OUTER_OVERSHOOT - innerRatio) * coreMargin,
-                    0.95F * intensity * tailFade, 1F, 0.97F, 0.86F, 1.0F, false);
+                    0.95F * intensity * tailFade, 1F, 0.97F, 0.86F, 1.0F, false, aimCamera);
             drewCore = true;
 
-            if (distSqr <= FlagSpearTrailProfile.MID_DISTANCE_SQR) {
+            if (!local && distSqr <= FlagSpearTrailProfile.MID_DISTANCE_SQR) {
                 // Layer 7a：尾部噪声溶解层（slash_noise 循环采样）
                 drawRibbon(buffer.getBuffer(FlagSpearRenderTypes.slashNoise()), pose, fx, stage,
                         Math.max(0.0F, tail - 0.06F), Math.min(1.0F, tail + (head - tail) * 0.55F), 12,
                         innerRatio - 0.04F, FlagSpearTrailProfile.OUTER_OVERSHOOT * 1.03F,
-                        0.42F * intensity * tailFade, 1F, 1F, 1F, 1.35F, true);
+                        0.42F * intensity * tailFade, 1F, 1F, 1F, 1.35F, true, null);
                 drewNoise = true;
 
                 // Layer 7b：破碎金属碎片
@@ -207,22 +211,23 @@ public final class FlagSpearRenderer {
     private static void drawRibbon(VertexConsumer vc, PoseStack.Pose pose, SwingFx fx, Stage stage,
                                    float tail, float head, int samples,
                                    float innerRatio, float outerRatio, float alpha,
-                                   float r, float g, float b, float uRepeat, boolean noisePattern) {
+                                   float r, float g, float b, float uRepeat, boolean noisePattern, Camera aimCamera) {
         Matrix4f m = pose.pose();
         int n = Math.max(4, samples);
         float prevInnerX = 0, prevInnerY = 0, prevInnerZ = 0;
         float prevOuterX = 0, prevOuterY = 0, prevOuterZ = 0;
-        float prevU = 0, prevV0 = 0, prevV1 = 0;
+        float prevU = 0, prevV0 = 0, prevV1 = 0, prevAlpha = 0;
         boolean hasPrev = false;
         double[] d = DIR_A;
         for (int i = 0; i < n; i++) {
             float s = i / (float) (n - 1);
             float t = tail + (head - tail) * s;
             swingDir(fx, stage, t, d);
-            // 尾端收窄并向外缘提升，体现攻击前锋与衰减端
-            float taper = 0.55F + 0.45F * s;
-            float innerR = (float) d[3] * innerRatio * taper;
+            // 弧线沿枪尖掠过，尾端收成一笔，前锋展开后迅速收尖。
+            float taper = 0.86F + 0.14F * s;
+            float width = Math.min(1.0F, Math.min(s * 1.65F, (1.0F - s) * 6.0F));
             float outerR = (float) d[3] * outerRatio * taper;
+            float innerR = outerR - (float) d[3] * (outerRatio - innerRatio) * width;
             float ox = (float) fx.origin().x;
             float oy = (float) fx.origin().y;
             float oz = (float) fx.origin().z;
@@ -230,8 +235,8 @@ public final class FlagSpearRenderer {
             float innerY = oy + (float) d[1] * innerR;
             float innerZ = oz + (float) d[2] * innerR;
             // 外缘略微上扬：让扇形弧面朝向施法者/后方镜头倾斜，第三人称也能看到完整宽度
-            float lift = (stage == Stage.FINISHER ? 1.25F : 0.85F) * taper;
-            float innerLift = -0.12F * taper;
+            float lift = (aimCamera != null ? 0.58F : stage == Stage.FINISHER ? 1.25F : 0.85F) * width;
+            float innerLift = -0.12F * width;
             float outerX = ox + (float) d[0] * outerR;
             float outerY = oy + (float) d[1] * outerR + lift;
             float outerZ = oz + (float) d[2] * outerR;
@@ -243,17 +248,28 @@ public final class FlagSpearRenderer {
             float edge = noisePattern ? 1.0F
                     : Math.min(1.0F, Math.min(s / 0.16F, (1.0F - s) / 0.16F));
             float localAlpha = alpha * edge;
+            if (aimCamera != null) {
+                // 根据实际镜头、玩家移动和俯仰让开准星，不只在固定的挥舞进度降亮。
+                Vec3 eye = aimCamera.getPosition();
+                Vector3f look = aimCamera.getLookVector();
+                double x = (innerX + outerX) * 0.5D - eye.x;
+                double y = (innerY + outerY) * 0.5D - eye.y;
+                double z = (innerZ + outerZ) * 0.5D - eye.z;
+                double dot = x * look.x + y * look.y + z * look.z;
+                localAlpha *= FlagSpearTrailProfile.aimVisibility(dot, x * x + y * y + z * z);
+            }
 
             if (hasPrev) {
                 // 从上一采样到当前采样构成一个四边形；u 映射：尾左→锋右
-                vertex(vc, pose, m, prevInnerX, prevInnerY, prevInnerZ, prevU, prevV0, localAlpha, r, g, b);
-                vertex(vc, pose, m, prevOuterX, prevOuterY, prevOuterZ, prevU, prevV1, localAlpha, r, g, b);
+                vertex(vc, pose, m, prevInnerX, prevInnerY, prevInnerZ, prevU, prevV0, prevAlpha, r, g, b);
+                vertex(vc, pose, m, prevOuterX, prevOuterY, prevOuterZ, prevU, prevV1, prevAlpha, r, g, b);
                 vertex(vc, pose, m, outerX, outerY, outerZ, u, v1, localAlpha, r, g, b);
                 vertex(vc, pose, m, innerX, innerY, innerZ, u, v0, localAlpha, r, g, b);
             }
             prevInnerX = innerX; prevInnerY = innerY; prevInnerZ = innerZ;
             prevOuterX = outerX; prevOuterY = outerY; prevOuterZ = outerZ;
             prevU = u; prevV0 = v0; prevV1 = v1;
+            prevAlpha = localAlpha;
             hasPrev = true;
         }
     }

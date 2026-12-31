@@ -130,7 +130,7 @@ public final class FlagSpearEntityRenderer extends EntityRenderer<FlagSpearEntit
                     case RISING_SLASH -> 0.0F;
                     case FINISHER -> -0.6F;
                 };
-                leanDeg += (-windup * 7.0F + leanTarget * 11.0F * scale) * dir;
+                leanDeg += (-windup * 7.0F + leanTarget * 11.0F * scale) * dir * (1.0F - recovery);
                 rollDeg += (float) Math.sin(swing * Math.PI) * 4.0F * dir;
                 if (age < stage.windupTicks()) {
                     clothState = ClothState.WINDUP;

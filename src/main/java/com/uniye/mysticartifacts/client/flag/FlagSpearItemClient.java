@@ -44,31 +44,31 @@ public final class FlagSpearItemClient implements IClientItemExtensions {
         poseStack.translate(0.0F, -Math.abs(bob), 0.0F);
         poseStack.mulPose(Axis.YP.rotationDegrees(side * -14.0F));
 
-        FlagSpearClientState.SwingFx fx = FlagSpearClientState.activePlayerSwing(partialTick);
+        // 充能攻击由主手触发，双持时副手保持原来的持握姿态。
+        FlagSpearClientState.SwingFx fx = arm == player.getMainArm()
+                ? FlagSpearClientState.activePlayerSwing(partialTick) : null;
         if (fx != null && fx.stage() != null) {
             Stage stage = fx.stage();
             float age = fx.ageTicks(player.level().getGameTime(), partialTick);
-            float windup = FlagSpearSwingTimeline.windupProgress(stage, age);
             float swing = FlagSpearSwingTimeline.swingProgress(stage, age);
-            float recovery = FlagSpearSwingTimeline.recoveryProgress(stage, age);
-            float settle = 1.0F - recovery;
-
-            // 起势：重心下沉，武器拉向腰后/肩侧
-            poseStack.translate(-side * 0.10F * windup, -0.07F * windup, 0.12F * windup);
-            float yawOffset = FlagSpearSwingTimeline.yawOffset(stage, swing) * 0.52F;
-            float pitchOffset = FlagSpearSwingTimeline.pitchOffset(stage, swing, 0.0F) * 0.40F;
-            // 收势向斜后方回带
-            float back = recovery * 1.0F;
-            poseStack.mulPose(Axis.YP.rotationDegrees(side * (yawOffset + windup * 22.0F - back * 18.0F)));
-            poseStack.mulPose(Axis.XP.rotationDegrees(pitchOffset + windup * 14.0F - back * 10.0F));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(side * (windup * 18.0F + swing * -8.0F + back * 10.0F)));
-            poseStack.translate(0.0F, settle * 0.0F - recovery * 0.03F, settle * 0.0F - recovery * 0.05F);
+            float weight = FlagSpearSwingTimeline.handWeight(stage, age);
+            float cut = 4.0F * swing * (1.0F - swing);
+            float sweep = FlagSpearSwingTimeline.yawOffset(stage, swing) / 78.0F;
+            float rise = stage == Stage.RISING_SLASH ? (2.0F * swing - 1.0F) : 0.0F;
+            float drive = stage == Stage.FINISHER ? 1.25F : 1.0F;
+            // 握点沿屏幕下沿前送；旗布向持枪侧翻出，大幅横扫交给世界中的枪芒。
+            poseStack.translate(side * weight * (0.015F + sweep * 0.11F - cut * 0.05F),
+                    weight * (-0.10F - cut * 0.12F * drive + rise * 0.11F),
+                    -weight * cut * 0.14F);
+            poseStack.mulPose(Axis.YP.rotationDegrees(side * weight * sweep * 9.0F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(weight * (rise * 9.0F - cut * 12.0F)));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(-side * weight * (5.0F + cut * 12.0F * drive + sweep * 6.0F)));
         } else {
             // 无充能普通攻击：仅轻微惯性摆动，不产生与充能攻击同强度的表现
             float s = (float) Math.sin(Math.sqrt(Math.max(0.0F, swingProcess)) * (float) Math.PI);
-            poseStack.mulPose(Axis.YP.rotationDegrees(side * s * 14.0F));
-            poseStack.mulPose(Axis.XP.rotationDegrees(s * 10.0F));
-            poseStack.translate(0.0F, -s * 0.04F, s * 0.05F);
+            poseStack.translate(side * s * 0.03F, -s * 0.10F, -s * 0.05F);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(-side * s * 8.0F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(-s * 6.0F));
         }
 
         // 静止呼吸

@@ -7,19 +7,19 @@ package com.uniye.mysticartifacts.client.flag;
  */
 public final class FlagSpearSwingTimeline {
     public static final int COMBO_RESET_TICKS = 40;
-    public static final int RECOVERY_TICKS = 8;
-    public static final int FX_HOLD_TICKS = 4;
-    public static final int FX_FADE_TICKS = 5;
+    public static final int RECOVERY_TICKS = 3;
+    public static final int FX_HOLD_TICKS = 1;
+    public static final int FX_FADE_TICKS = 3;
     public static final int MAX_STAGES = 4;
 
     private FlagSpearSwingTimeline() {
     }
 
     public enum Stage {
-        SWEEP_LEFT(1, 3, 10, 1.00F),
-        SWEEP_RIGHT(2, 3, 10, 1.00F),
-        RISING_SLASH(3, 3, 12, 0.94F),
-        FINISHER(4, 5, 16, 1.14F);
+        SWEEP_LEFT(1, 1, 4, 1.00F),
+        SWEEP_RIGHT(2, 1, 4, 1.00F),
+        RISING_SLASH(3, 1, 5, 0.94F),
+        FINISHER(4, 2, 5, 1.14F);
 
         private final int id;
         private final int windupTicks;
@@ -55,21 +55,20 @@ public final class FlagSpearSwingTimeline {
         }
 
         public int totalTicks() {
-            return actionTicks() + FX_HOLD_TICKS + RECOVERY_TICKS;
+            return actionTicks() + Math.max(RECOVERY_TICKS, FX_HOLD_TICKS + FX_FADE_TICKS);
         }
     }
 
+    private static final Stage[] STAGES = Stage.values();
+
     public static Stage stageById(int id) {
-        for (Stage stage : Stage.values()) {
-            if (stage.id == id) return stage;
-        }
-        return null;
+        return id >= 1 && id <= STAGES.length ? STAGES[id - 1] : null;
     }
 
     /** 第 attackIndex 次攻击（从 0 开始）对应的阶段。 */
     public static Stage stageForIndex(int attackIndex) {
         int normalized = Math.floorMod(attackIndex, MAX_STAGES);
-        return Stage.values()[normalized];
+        return STAGES[normalized];
     }
 
     /** 下一次连击阶段：距上次超过 COMBO_RESET_TICKS 则回到第一段。 */
@@ -98,10 +97,10 @@ public final class FlagSpearSwingTimeline {
         return clamp01((ageTicks - stage.windupTicks) / stage.swingTicks);
     }
 
-    /** 挥舞缓动进度：快速出手、末端减速。 */
+    /** 前半程加速穿过目标，后半程减速。避免短挥舞首帧跳过半个弧面。 */
     public static float swingProgress(Stage stage, float ageTicks) {
         float raw = swingLinear(stage, ageTicks);
-        return 1.0F - (float) Math.pow(1.0F - raw, 2.2D);
+        return raw * (1.0F + raw * (1.0F - raw));
     }
 
     /** 整个动作结束后的收势进度 0..1。 */
@@ -109,6 +108,11 @@ public final class FlagSpearSwingTimeline {
         if (stage == null) return 1.0F;
         float raw = clamp01((ageTicks - stage.actionTicks()) / (float) RECOVERY_TICKS);
         return raw * raw * (3.0F - 2.0F * raw);
+    }
+
+    /** 所有第一人称姿势偏移共用权重，开始、收势结束都精确回到握持姿势。 */
+    public static float handWeight(Stage stage, float ageTicks) {
+        return windupProgress(stage, ageTicks) * (1.0F - recoveryProgress(stage, ageTicks));
     }
 
     /** 挥舞阶段相对基础 yaw 的偏移（度）。 */
@@ -123,15 +127,14 @@ public final class FlagSpearSwingTimeline {
         };
     }
 
-    /** 挥舞阶段相对基础 pitch 的偏移（度）；RISING_SLASH 为绝对俯仰 -40°→+55°。 */
+    /** Minecraft 正俯仰向下，两次斜扫交叉，第三段从下向上挑。 */
     public static float pitchOffset(Stage stage, float progress, float basePitch) {
         if (stage == null) return 0.0F;
         float p = clamp01(progress);
         return switch (stage) {
-            case SWEEP_LEFT -> 14.0F - 4.0F * p;
-            case SWEEP_RIGHT -> 18.0F - 10.0F * p;
-            case RISING_SLASH -> -40.0F + 95.0F * p;
-            case FINISHER -> 22.0F - 34.0F * p;
+            case SWEEP_LEFT, SWEEP_RIGHT -> -14.0F + 38.0F * p;
+            case RISING_SLASH -> 42.0F - 80.0F * p;
+            case FINISHER -> 8.0F + 9.0F * p;
         };
     }
 
@@ -157,7 +160,7 @@ public final class FlagSpearSwingTimeline {
 
     /** 特效是否仍在显示窗口内。 */
     public static boolean fxAlive(Stage stage, float ageTicks) {
-        return stage != null && ageTicks >= 0.0F && ageTicks <= stage.totalTicks() + FX_FADE_TICKS;
+        return stage != null && ageTicks >= 0.0F && ageTicks < stage.totalTicks();
     }
 
     /** Ribbon 可见窗口：返回 [tail, head]，两者均在 0..1 内；无可见部分时 tail>=head。 */

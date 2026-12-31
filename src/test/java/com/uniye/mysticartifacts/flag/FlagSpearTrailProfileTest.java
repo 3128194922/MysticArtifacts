@@ -25,6 +25,17 @@ public final class FlagSpearTrailProfileTest {
             throw new AssertionError("rising slash should have a sharper inner radius");
         }
         requireClose(5.0D, FlagSpearTrailProfile.radiusAt(5.0F), "radius");
+        requireClose(0, FlagSpearTrailProfile.aimVisibility(5, 25), "clear crosshair");
+        requireClose(0, FlagSpearTrailProfile.aimVisibility(0, 0), "at camera");
+        requireClose(1, FlagSpearTrailProfile.aimVisibility(3, 25), "visible peripheral trail");
+        float previous = 0;
+        for (int i = 0; i < 90; i++) {
+            double cos = Math.cos(Math.toRadians(i));
+            float visibility = FlagSpearTrailProfile.aimVisibility(cos, 1);
+            if (visibility < previous || visibility > 1) throw new AssertionError("aim fade " + i);
+            requireClose(visibility, FlagSpearTrailProfile.aimVisibility(5 * cos, 25), "distance independent");
+            previous = visibility;
+        }
         requireClose(0.5D, FlagSpearTrailProfile.radiusAt(0.0F), "radius clamp");
     }
 

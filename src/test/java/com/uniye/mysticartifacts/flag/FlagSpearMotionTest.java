@@ -112,8 +112,12 @@ public final class FlagSpearMotionTest {
 
     private static void timelineBounds() {
         for (Stage stage : Stage.values()) {
-            require(stage.windupTicks() >= 2 && stage.windupTicks() <= 5, stage + " windup");
-            require(stage.swingTicks() >= 9 && stage.swingTicks() <= 18, stage + " swing");
+            require(stage.windupTicks() >= 1 && stage.windupTicks() <= 2, stage + " short windup");
+            require(stage.swingTicks() >= 4 && stage.swingTicks() <= 5, stage + " fast cut");
+            require(FlagSpearSwingTimeline.handWeight(stage, 0F) == 0F, "start at rest");
+            require(FlagSpearSwingTimeline.handWeight(stage, stage.windupTicks()) == 1F, "windup complete");
+            require(FlagSpearSwingTimeline.handWeight(stage, stage.actionTicks() + 3F) == 0F, "return to rest");
+            require(!FlagSpearSwingTimeline.fxAlive(stage, stage.totalTicks()), "no stale events");
             require(FlagSpearSwingTimeline.windupProgress(stage, -5F) == 0F, "windup clamp low");
             require(FlagSpearSwingTimeline.windupProgress(stage, 999F) == 1F, "windup clamp high");
             float prev = -1F;
@@ -135,9 +139,8 @@ public final class FlagSpearMotionTest {
             FlagSpearSwingTimeline.ribbonWindow(stage, stage.totalTicks() + 50F, 0.6F, window);
             require(window[0] >= window[1] - 1.0E-5F, "ribbon fully retracts after end");
         }
-        // 上挑：起始约 -40°，结束约 +55°
-        require(Math.abs(FlagSpearSwingTimeline.pitchOffset(Stage.RISING_SLASH, 0F, 0F) + 40.0F) < 1.0E-4F, "rising start pitch");
-        require(Math.abs(FlagSpearSwingTimeline.pitchOffset(Stage.RISING_SLASH, 1F, 0F) - 55.0F) < 1.0E-4F, "rising end pitch");
+        require(FlagSpearSwingTimeline.pitchOffset(Stage.RISING_SLASH, 0F, 0F) > 35F, "start below target");
+        require(FlagSpearSwingTimeline.pitchOffset(Stage.RISING_SLASH, 1F, 0F) < -35F, "finish above target");
     }
 
     private static void timelineCycleAndReset() {
@@ -181,11 +184,11 @@ public final class FlagSpearMotionTest {
     }
 
     private static void timelineStageDurations() {
-        require(Stage.SWEEP_LEFT.totalTicks() >= 13, "stage1 duration");
-        require(Stage.SWEEP_RIGHT.totalTicks() >= 13, "stage2 duration");
-        require(Stage.RISING_SLASH.swingTicks() >= 10 && Stage.RISING_SLASH.swingTicks() <= 13, "rising duration");
+        require(Stage.SWEEP_LEFT.actionTicks() == 5, "stage1 duration");
+        require(Stage.SWEEP_RIGHT.actionTicks() == 5, "stage2 duration");
+        require(Stage.RISING_SLASH.actionTicks() == 6, "rising duration");
         require(Stage.FINISHER.windupTicks() > Stage.SWEEP_LEFT.windupTicks(), "finisher longer windup");
-        require(Stage.FINISHER.swingTicks() >= 14 && Stage.FINISHER.swingTicks() <= 18, "finisher duration");
+        require(Stage.FINISHER.actionTicks() == 7, "finisher duration");
         require(Stage.FINISHER.totalTicks() > Stage.SWEEP_LEFT.totalTicks(), "finisher total longer");
     }
 

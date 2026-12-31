@@ -57,8 +57,11 @@ public final class FlagSpearClientState {
         if (SWINGS.size() >= MAX_SWINGS) {
             SWINGS.remove(0);
         }
+        // 玩家挥舞以收到事件为起点，避免短起势被网络延迟吞掉。插地旗枪仍对齐实体时钟。
+        long start = sourceType == FlagSpearTrailPacketTypes.SOURCE_PLAYER
+                ? minecraft.level.getGameTime() : startGameTime;
         SWINGS.add(new SwingFx(sourceEntityId, sourceType, stageId, flags,
-                new Vec3(x, y, z), yaw, pitch, range, duration, startGameTime, seed));
+                new Vec3(x, y, z), yaw, pitch, range, duration, start, seed));
     }
 
     public static List<SwingFx> snapshot(ClientLevel level) {
@@ -70,19 +73,18 @@ public final class FlagSpearClientState {
     public static SwingFx activePlayerSwing(float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return null;
-        double now = minecraft.level.getGameTime() + partialTick;
-        int playerId = minecraft.player.getId();
-        SwingFx best = null;
+        return playerSwing(minecraft.player.getId(), minecraft.level.getGameTime(), partialTick);
+    }
+
+    /** 每个来源仅保留一段，第三人称按正在渲染的玩家查询。 */
+    public static SwingFx playerSwing(int playerId, long gameTime, float partialTick) {
         for (SwingFx fx : SWINGS) {
             if (fx.sourceEntityId() != playerId || fx.sourceType() != FlagSpearTrailPacketTypes.SOURCE_PLAYER) continue;
             if (fx.stageId() <= 0) continue;
-            double age = now - fx.startGameTime();
-            if (age < 0.0D || age > fx.duration() + FlagSpearSwingTimeline.RECOVERY_TICKS) continue;
-            if (best == null || fx.startGameTime() >= best.startGameTime()) {
-                best = fx;
-            }
+            float age = fx.ageTicks(gameTime, partialTick);
+            if (age >= 0.0F && age < fx.duration()) return fx;
         }
-        return best;
+        return null;
     }
 
     private static void trim(long currentTick) {

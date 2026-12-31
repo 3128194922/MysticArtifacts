@@ -267,6 +267,14 @@ if ($itemRendererText -notmatch 'extends BlockEntityWithoutLevelRenderer' -or
     throw 'Item renderer must use BlockEntityWithoutLevelRenderer and shared model'
 }
 if ($itemText -notmatch 'FlagSpearItemClient') { throw 'FlagSpearItem does not install FlagSpearItemClient' }
+if ($itemClientText -notmatch 'handWeight\(stage, age\)' -or $itemRendererText -notmatch 'Axis.YP.rotationDegrees\(poleTurn\)' -or
+    $rendererText -notmatch 'aimVisibility\(' -or $rendererText -notmatch 'getCameraType\(\).isFirstPerson\(\)') {
+    throw 'Flag spear needs full recovery, outward cloth rotation and local first-person aim protection'
+}
+if ($modelText -notmatch 'bannerLayer\(buffer.getBuffer\(FlagSpearRenderTypes.banner\(\)\)' -or
+    $modelText -notmatch 'bannerLayer\(buffer.getBuffer\(FlagSpearRenderTypes.bannerEmissive\(\)\)') {
+    throw 'Submit banner color before requesting the emissive material'
+}
 
 # ---- 实体渲染 ----
 if ($entityRendererText -notmatch 'extends EntityRenderer<FlagSpearEntity>') { throw 'Entity renderer must extend EntityRenderer' }

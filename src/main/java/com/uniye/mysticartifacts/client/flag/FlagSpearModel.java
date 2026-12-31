@@ -69,13 +69,7 @@ public final class FlagSpearModel {
         renderPole(pole, pose, light, overlay);
         VertexConsumer blade = buffer.getBuffer(FlagSpearRenderTypes.blade());
         renderBlades(blade, pose, light, overlay);
-        // 旗布（双面裁切）+ 同期生成自发光纹章层（共用顶点与 UV）
-        VertexConsumer banner = buffer.getBuffer(FlagSpearRenderTypes.banner());
-        float emissiveAlpha = state.charge() <= 0.01F ? 0.0F
-                : state.charge() * (0.55F + 0.25F * (float) Math.sin(state.clothTime() * 2.2D));
-        VertexConsumer emissive = emissiveAlpha > 0.015F
-                ? buffer.getBuffer(FlagSpearRenderTypes.bannerEmissive()) : null;
-        renderBanner(banner, emissive, pose, light, overlay, state, emissiveAlpha);
+        renderBanner(buffer, pose, packedLight, overlay, state);
         // 枪尖根部飘带
         VertexConsumer ribbon = buffer.getBuffer(FlagSpearRenderTypes.ribbon());
         renderRibbon(ribbon, pose, light, overlay, state);
@@ -173,8 +167,14 @@ public final class FlagSpearModel {
 
     // ---------------- 旗布 ----------------
 
-    private static void renderBanner(VertexConsumer body, VertexConsumer emissive, PoseStack.Pose pose,
-                                     int light, int overlay, RenderState state, float emissiveAlpha) {
+    // 同一渲染线程复用整张旗布，先提交底色再切换纹章材质，避免两个材质共用同一临时缓冲。
+    private static final int MAX_VERTICES = (FlagSpearClothMath.NEAR_COLUMNS + 1) * (FlagSpearClothMath.NEAR_ROWS + 1);
+    private static final float[] CLOTH_X = new float[MAX_VERTICES];
+    private static final float[] CLOTH_Y = new float[MAX_VERTICES];
+    private static final float[] CLOTH_Z = new float[MAX_VERTICES];
+
+    private static void renderBanner(MultiBufferSource buffer, PoseStack.Pose pose, int light, int overlay,
+                                     RenderState state) {
         int columns;
         int rows;
         switch (Math.max(0, Math.min(2, state.gridLevel()))) {
@@ -182,65 +182,47 @@ public final class FlagSpearModel {
             case 1 -> { columns = FlagSpearClothMath.MID_COLUMNS; rows = FlagSpearClothMath.MID_ROWS; }
             default -> { columns = FlagSpearClothMath.FAR_COLUMNS; rows = FlagSpearClothMath.FAR_ROWS; }
         }
-        ClothParams params = state.params();
-        double time = state.clothTime();
-        // 逐行计算弧长补偿后的顶点，再串成四边形（只计算一次，共用给实体层与自发光层）
-        float[] prevX = new float[FlagSpearClothMath.NEAR_COLUMNS + 1];
-        float[] prevY = new float[FlagSpearClothMath.NEAR_COLUMNS + 1];
-        float[] prevZ = new float[FlagSpearClothMath.NEAR_COLUMNS + 1];
-        float[] curX = new float[FlagSpearClothMath.NEAR_COLUMNS + 1];
-        float[] curY = new float[FlagSpearClothMath.NEAR_COLUMNS + 1];
-        float[] curZ = new float[FlagSpearClothMath.NEAR_COLUMNS + 1];
-        double uInset = 0.5D / 128.0D;
-        double vInset = 0.5D / 80.0D;
         double sweepRad = Math.toRadians(state.bannerSweepDeg());
         float sweepCos = (float) Math.cos(sweepRad);
         float sweepSin = (float) Math.sin(sweepRad);
-
         for (int row = 0; row <= rows; row++) {
-            FlagSpearClothMath.computeRow(columns, row, rows, time, params, ROW_X, ROW_Z, ROW_Y);
+            FlagSpearClothMath.computeRow(columns, row, rows, state.clothTime(), state.params(), ROW_X, ROW_Z, ROW_Y);
             for (int col = 0; col <= columns; col++) {
+                int i = row * (columns + 1) + col;
                 float dx = (float) ROW_X[col];
                 float dy = (float) ROW_Y[col];
-                float rx = dx * sweepCos - dy * sweepSin;
-                float ry = dx * sweepSin + dy * sweepCos;
-                curX[col] = BANNER_ROOT_X + rx;
-                curY[col] = BANNER_TOP_Y + ry;
-                curZ[col] = (float) ROW_Z[col];
+                CLOTH_X[i] = BANNER_ROOT_X + dx * sweepCos - dy * sweepSin;
+                CLOTH_Y[i] = BANNER_TOP_Y + dx * sweepSin + dy * sweepCos;
+                CLOTH_Z[i] = (float) ROW_Z[col];
             }
-            if (row > 0) {
-                double v0 = (row - 1) / (double) rows;
-                double v1 = row / (double) rows;
-                float vv0 = (float) (vInset + (1.0D - 2.0D * vInset) * v0);
-                float vv1 = (float) (vInset + (1.0D - 2.0D * vInset) * v1);
-                for (int col = 0; col < columns; col++) {
-                    double u0 = col / (double) columns;
-                    double u1 = (col + 1) / (double) columns;
-                    float uu0 = (float) (uInset + (1.0D - 2.0D * uInset) * u0);
-                    float uu1 = (float) (uInset + (1.0D - 2.0D * uInset) * u1);
-                    // 实体层：顶点顺序上左→下左→下右→上右（UV: 左上(v0)→左下(v1)→右下(v1)→右上(v0)）
-                    quad(body, pose,
-                            prevX[col], prevY[col], prevZ[col],
-                            curX[col], curY[col], curZ[col],
-                            curX[col + 1], curY[col + 1], curZ[col + 1],
-                            prevX[col + 1], prevY[col + 1], prevZ[col + 1],
-                            uu0, vv0, uu0, vv1, uu1, vv1, uu1, vv0,
-                            light, overlay, 1F, 1F, 1F, 1F, 0F, 0F, 1F);
-                    if (emissive != null && emissiveAlpha > 0.015F) {
-                        quad(emissive, pose,
-                                prevX[col], prevY[col], prevZ[col],
-                                curX[col], curY[col], curZ[col],
-                                curX[col + 1], curY[col + 1], curZ[col + 1],
-                                prevX[col + 1], prevY[col + 1], prevZ[col + 1],
-                                uu0, vv0, uu0, vv1, uu1, vv1, uu1, vv0,
-                                LightTexture.FULL_BRIGHT, overlay,
-                                1F, 0.90F, 0.70F, emissiveAlpha, 0F, 0F, 1F);
-                    }
-                }
+        }
+        bannerLayer(buffer.getBuffer(FlagSpearRenderTypes.banner()), pose, columns, rows, light, overlay,
+                1F, 1F, 1F);
+        float glow = state.charge() * (0.42F + 0.17F * (float) Math.sin(state.clothTime() * 2.2D));
+        if (glow > 0.015F) {
+            bannerLayer(buffer.getBuffer(FlagSpearRenderTypes.bannerEmissive()), pose, columns, rows,
+                    LightTexture.FULL_BRIGHT, overlay, 0.90F, 0.70F, glow);
+        }
+    }
+
+    private static void bannerLayer(VertexConsumer consumer, PoseStack.Pose pose, int columns, int rows,
+                                    int light, int overlay, float green, float blue, float alpha) {
+        float du = (127F / 128F) / columns;
+        float dv = (79F / 80F) / rows;
+        for (int row = 0; row < rows; row++) {
+            float v = 0.5F / 80F + dv * row;
+            for (int col = 0; col < columns; col++) {
+                int top = row * (columns + 1) + col;
+                int bottom = top + columns + 1;
+                float u = 0.5F / 128F + du * col;
+                quad(consumer, pose,
+                        CLOTH_X[top], CLOTH_Y[top], CLOTH_Z[top],
+                        CLOTH_X[bottom], CLOTH_Y[bottom], CLOTH_Z[bottom],
+                        CLOTH_X[bottom + 1], CLOTH_Y[bottom + 1], CLOTH_Z[bottom + 1],
+                        CLOTH_X[top + 1], CLOTH_Y[top + 1], CLOTH_Z[top + 1],
+                        u, v, u, v + dv, u + du, v + dv, u + du, v,
+                        light, overlay, 1F, green, blue, alpha, 0F, 0F, 1F);
             }
-            float[] tx = prevX; prevX = curX; curX = tx;
-            float[] ty = prevY; prevY = curY; curY = ty;
-            float[] tz = prevZ; prevZ = curZ; curZ = tz;
         }
     }
 
