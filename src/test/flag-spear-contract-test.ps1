@@ -66,25 +66,50 @@ function Rotate-ItemEuler([double[]]$vector, [double[]]$rotation) {
     return @($x2, $y3, $z3)
 }
 
-function Assert-GripAtPalm([object]$transform, [string]$label, [bool]$leftHand) {
+function Arm-SpaceDirection([double[]]$displayDirection) {
+    # ItemInHandLayer applies Rx(-90) then Ry(180) (post-multiplied: Rx(-90) * Ry(180)).
+    return Rotate-ItemEuler $displayDirection @(-90.0, 180.0, 0.0)
+}
+
+function Get-EffectiveItemRotation([object]$transform, [bool]$leftHand) {
     $rotation = @([double]$transform.rotation[0], [double]$transform.rotation[1], [double]$transform.rotation[2])
-    # Vanilla ItemTransform mirrors left-hand translation.x and negates rotation y/z.
+    if ($leftHand) { $rotation[1] = -$rotation[1]; $rotation[2] = -$rotation[2] }
+    return $rotation
+}
+function Get-EffectiveItemTranslation([object]$transform, [bool]$leftHand) {
     $translation = @([double]$transform.translation[0], [double]$transform.translation[1], [double]$transform.translation[2])
-    if ($leftHand) {
-        $translation[0] = -$translation[0]
-        $rotation[1] = -$rotation[1]
-        $rotation[2] = -$rotation[2]
-    }
-    $scale = [double]$transform.scale[1]
-    $gripModelY = 1.04
-    $itemSpaceGripY = (-0.58 + $gripModelY * 0.42) * $scale
+    if ($leftHand) { $translation[0] = -$translation[0] }
+    return $translation
+}
+
+function Assert-GripAtPalm([object]$transform, [string]$label, [bool]$leftHand, [double]$gripModelY, [double]$rendererGripOffset, [double]$rendererModelScale) {
+    $rotation = Get-EffectiveItemRotation $transform $leftHand
+    $translation = Get-EffectiveItemTranslation $transform $leftHand
+    $displayScale = [double]$transform.scale[1]
+    # Renderer centered coord = (0,-0.58,0) + 0.42 * vertex; point at item origin is v=0.58/0.42.
+    $localGripY = $rendererGripOffset + $gripModelY * $rendererModelScale
+    $itemSpaceGripY = $localGripY * $displayScale
     $rotated = Rotate-ItemEuler @(0.0, $itemSpaceGripY, 0.0) $rotation
     $result = @(
         ($rotated[0] + $translation[0] * 0.0625),
         ($rotated[1] + $translation[1] * 0.0625),
         ($rotated[2] + $translation[2] * 0.0625)
     )
-    Assert-Vector $result @(0.0, 0.0, 0.0) "$label grip position" 0.002
+    Assert-Vector $result @(0.0, 0.0, 0.0) "$label grip point must land on palm anchor" 0.0005
+    $probeModelY = $gripModelY + 0.5
+    $probeItemY = ($rendererGripOffset + $probeModelY * $rendererModelScale) * $displayScale
+    $probeRotated = Rotate-ItemEuler @(0.0, $probeItemY, 0.0) $rotation
+    $probe = @(
+        ($probeRotated[0] + $translation[0] * 0.0625),
+        ($probeRotated[1] + $translation[1] * 0.0625),
+        ($probeRotated[2] + $translation[2] * 0.0625)
+    )
+    $poleDisplay = Rotate-ItemEuler @(0.0, 1.0, 0.0) $rotation
+    $axisScale = 0.5 * $rendererModelScale * $displayScale
+    $pdx = [double]$poleDisplay[0] * $axisScale
+    $pdy = [double]$poleDisplay[1] * $axisScale
+    $pdz = [double]$poleDisplay[2] * $axisScale
+    Assert-Vector $probe @($pdx, $pdy, $pdz) "$label pole axis must pass through palm" 0.0005
 }
 
 $itemsText = Read-Main 'java/com/uniye/mysticartifacts/init/ModItems.java'
@@ -279,9 +304,48 @@ if ($thrownModelText -notmatch 'minecraft:item/generated' -or $thrownModelText -
 }
 $handheldModel = $handheldModelText | ConvertFrom-Json
 $handheldDisplay = $handheldModel.display
+# ---- Third-person grip / size constants derived from renderer source ----
+if ($itemRendererText -notmatch 'poseStack\.translate\(0\.0D,\s*(-?[0-9.]+)D,\s*0\.0D\)') {
+    throw 'FlagSpearItemRenderer grip Y translate missing'
+}
+$rendererGripOffset = [double]$Matches[1]
+if ($itemRendererText -notmatch 'poseStack\.scale\(([0-9.]+)F,\s*([0-9.]+)F,\s*([0-9.]+)F\)') {
+    throw 'FlagSpearItemRenderer model scale missing'
+}
+$rendererModelScale = [double]$Matches[1]
+if ([Math]::Abs($rendererGripOffset + 0.58) -gt 0.0001 -or [Math]::Abs($rendererModelScale - 0.42) -gt 0.0001 -or
+    [Math]::Abs([double]$Matches[2] - 0.42) -gt 0.0001 -or [Math]::Abs([double]$Matches[3] - 0.42) -gt 0.0001) {
+    throw 'Renderer must keep translate(0,-0.58,0) and scale 0.42'
+}
+$gripModelY = -$rendererGripOffset / $rendererModelScale
+Assert-Vector @($gripModelY, 0.0, 0.0) @(1.380952, 0.0, 0.0) 'grip model Y = 0.58/0.42' 0.0001
+if ($clothMathText -notmatch 'POLE_BOTTOM_Y\s*=\s*([0-9.]+)D') { throw 'POLE_BOTTOM_Y missing' }
+$poleBottomY = [double]$Matches[1]
+if ($clothMathText -notmatch 'POLE_TOP_Y\s*=\s*([0-9.]+)D') { throw 'POLE_TOP_Y missing' }
+$poleTopY = [double]$Matches[1]
+if ($gripModelY -le $poleBottomY -or $gripModelY -ge $poleTopY) { throw "grip y=$gripModelY must lie on pole [$poleBottomY,$poleTopY]" }
+if ($modelText -notmatch 'BANNER_ROOT_X\s*=\s*([0-9.]+)F') { throw 'BANNER_ROOT_X missing' }
+$bannerRootX = [double]$Matches[1]
+if ($clothMathText -notmatch 'BANNER_WIDTH\s*=\s*([0-9.]+)D') { throw 'BANNER_WIDTH missing' }
+$bannerWidth = [double]$Matches[1]
+# ---- Vanilla 1.20.1 item/handheld sword orientation in arm space ----
+# Sword texture is a 16x16 diagonal sprite (hilt bottom-left, tip top-right): model blade axis=(sin45,cos45,0).
+$vanillaSwordRotationR = @(0.0, -90.0, 55.0)
+$vanillaSwordRotationL = @(0.0, 90.0, -55.0)
+# ItemTransform left-hand negation turns L JSON (0,90,-55) into effective (0,-90,55), same as R.
+$vanillaSwordLeftEffective = @($vanillaSwordRotationL[0], -$vanillaSwordRotationL[1], -$vanillaSwordRotationL[2])
+Assert-Vector $vanillaSwordLeftEffective $vanillaSwordRotationR 'vanilla sword left effective rotation' 0.0001
+$vanillaBladeModel = @([Math]::Sin([Math]::PI / 4.0), [Math]::Cos([Math]::PI / 4.0), 0.0)
+$vanillaBladeDisplay = Rotate-ItemEuler $vanillaBladeModel $vanillaSwordRotationR
+Assert-Vector $vanillaBladeDisplay @(0.0, 0.984808, -0.173648) 'vanilla sword blade in display frame' 0.0001
+$vanillaBladeArm = Arm-SpaceDirection $vanillaBladeDisplay
+Assert-Vector $vanillaBladeArm @(0.0, 0.173648, -0.984808) 'vanilla sword blade in arm space' 0.0001
+# Contrast: literal item +Y is 45 deg off the diagonal blade and lands 35 deg from arm axis.
+$vanillaItemUpArm = Arm-SpaceDirection (Rotate-ItemEuler @(0.0, 1.0, 0.0) $vanillaSwordRotationR)
+Assert-Vector $vanillaItemUpArm @(0.0, 0.819152, -0.573576) 'vanilla sword item +Y in arm space' 0.0001
 $expectedHandTransforms = @{
-    'thirdperson_righthand' = @{ rotation = @(55.0, 0.0, 0.0); translation = @(0.0, 3.022, 4.317); scale = 2.3; left = $false }
-    'thirdperson_lefthand' = @{ rotation = @(55.0, 180.0, 0.0); translation = @(0.0, 3.022, 4.317); scale = 2.3; left = $true }
+    'thirdperson_righthand' = @{ rotation = @(-10.0, 0.0, 0.0); translation = @(0.0, 0.0, 0.0); scale = 2.3; left = $false }
+    'thirdperson_lefthand' = @{ rotation = @(-10.0, 180.0, 0.0); translation = @(0.0, 0.0, 0.0); scale = 2.3; left = $true }
     'firstperson_righthand' = @{ rotation = @(0.0, -90.0, 25.0); translation = @(0.0, 3.322, -1.549); scale = 1.6; left = $false }
     'firstperson_lefthand' = @{ rotation = @(0.0, 90.0, -25.0); translation = @(0.0, 3.322, -1.549); scale = 1.6; left = $true }
 }
@@ -292,7 +356,7 @@ foreach ($name in $expectedHandTransforms.Keys) {
     Assert-Vector $transform.rotation $expected.rotation "$name rotation (vanilla handheld, spear head up)" 0.0001
     Assert-Vector $transform.translation $expected.translation "$name grip translation" 0.001
     Assert-Vector $transform.scale @($expected.scale, $expected.scale, $expected.scale) "$name scale must be exactly 2x previous size" 0.0001
-    Assert-GripAtPalm $transform $name $expected.left
+    if ($name -like 'thirdperson_*') { Assert-GripAtPalm $transform $name $expected.left $gripModelY $rendererGripOffset $rendererModelScale }
 }
 foreach ($thirdName in @('thirdperson_righthand', 'thirdperson_lefthand')) {
     $thirdTransform = $handheldDisplay.$thirdName
@@ -301,15 +365,34 @@ foreach ($thirdName in @('thirdperson_righthand', 'thirdperson_lefthand')) {
         $thirdRotation[1] = -$thirdRotation[1]
         $thirdRotation[2] = -$thirdRotation[2]
     }
-    $headDirection = Rotate-ItemEuler @(0.0, 1.0, 0.0) $thirdRotation
-    if ($headDirection[2] -le 0.0) {
-        throw "$thirdName flag head must point to positive item Z (world up)"
+    $displayPole = Rotate-ItemEuler @(0.0, 1.0, 0.0) $thirdRotation
+    Assert-Vector $displayPole $vanillaBladeDisplay "$thirdName pole display axis must equal vanilla sword blade display axis" 0.0001
+    $armSpacePole = Arm-SpaceDirection $displayPole
+    Assert-Vector $armSpacePole $vanillaBladeArm "$thirdName pole arm axis must equal vanilla sword blade arm axis" 0.0001
+    $armDot = [double]$armSpacePole[1]
+    if ([Math]::Abs($armDot - $vanillaBladeArm[1]) -gt 0.0001) { throw "$thirdName arm dot mismatch" }
+    # Vanilla blade: 45deg sprite diagonal vs 55deg Z rotation leaves 10deg; dot=sin10=0.173648 (~90deg to arm).
+    if ([Math]::Abs($armDot) -gt 0.18) { throw "$thirdName pole must stay near perpendicular to arm local +Y, dot=$armDot" }
+    if ($armSpacePole[2] -gt -0.9) { throw "$thirdName pole must point forward (-Z) like vanilla sword blade" }
+    $clothDisplay = Rotate-ItemEuler @(1.0, 0.0, 0.0) $thirdRotation
+    $clothArm = Arm-SpaceDirection $clothDisplay
+    # Right arm pivot is model x=-5 (outward=-X); left arm pivot is x=+5 (outward=+X).
+    $expectedClothArm = if ($thirdName -eq 'thirdperson_righthand') { @(-1.0, 0.0, 0.0) } else { @(1.0, 0.0, 0.0) }
+    Assert-Vector $clothArm $expectedClothArm "$thirdName flag cloth +X must point outward laterally in arm space" 0.0001
+    $bannerTipArm = Arm-SpaceDirection (Rotate-ItemEuler @(($bannerRootX + $bannerWidth), 0.0, 0.0) $thirdRotation)
+    if ($expectedClothArm[0] * $bannerTipArm[0] -le 1.0) { throw "$thirdName banner free edge must extend outward >1 block" }
+    if ([Math]::Abs($bannerTipArm[1]) -gt 0.0001 -or [Math]::Abs($bannerTipArm[2]) -gt 0.0001) {
+        throw "$thirdName banner must stay in the lateral plane"
     }
-    Assert-Vector $headDirection @(0.0, 0.574, 0.819) "$thirdName pole +Y must keep upright tilt" 0.001
-    $clothDirection = Rotate-ItemEuler @(1.0, 0.0, 0.0) $thirdRotation
-    # 反向后：右手旗布+X 朝+X，左手经 ItemTransform 镜像后旗布+X 朝-X，均朝外不遮脸。
-    $expectedClothX = if ($thirdName -eq 'thirdperson_righthand') { 1.0 } else { -1.0 }
-    Assert-Vector $clothDirection @($expectedClothX, 0.0, 0.0) "$thirdName flag cloth +X must spread sideways" 0.0001
+}
+$rightThird = $handheldDisplay.thirdperson_righthand
+$leftThird = $handheldDisplay.thirdperson_lefthand
+if ([Math]::Abs([double]$rightThird.rotation[0] - [double]$leftThird.rotation[0]) -gt 0.0001 -or
+    [Math]::Abs([double]$rightThird.rotation[2] - [double]$leftThird.rotation[2]) -gt 0.0001) {
+    throw 'Left/right third-person pitch/roll must match (no skew)'
+}
+if ([Math]::Abs([double]$rightThird.translation[2] - [double]$leftThird.translation[2]) -gt 0.0001) {
+    throw 'Left/right third-person transform must not add z offset'
 }
 Assert-Vector $handheldDisplay.ground.rotation @(0.0, 0.0, 90.0) 'ground rotation must stay unchanged' 0.0001
 Assert-Vector $handheldDisplay.ground.translation @(0.0, 2.0, 0.0) 'ground translation must stay unchanged' 0.0001

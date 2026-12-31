@@ -54,11 +54,12 @@ public final class KatanaRenderTypes extends RenderStateShard {
                 VertexFormat.Mode.TRIANGLES, 256, false, true, state);
     }
 
-    /** 鬼刀剑气实体刃身：正常透明混合、启用剔除（立体网格自带正反面与侧面）、深度写入。 */
+    /** 鬼刀剑气主体：单层零厚度平面、关闭剔除双面可见、只绘制一次、正常透明混合并写深度。 */
     public static RenderType ghostBody(ResourceLocation texture) {
         RenderType.CompositeState state = RenderType.CompositeState.builder()
                 .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
                 .setOutputState(ITEM_ENTITY_TARGET)
+                .setCullState(NO_CULL)
                 .setTextureState(new RenderStateShard.TextureStateShard(texture, false, true))
                 .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                 .setDepthTestState(LEQUAL_DEPTH_TEST)

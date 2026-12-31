@@ -24,12 +24,13 @@ if ($renderer -notmatch 'KatanaGhostWaveRenderer\.render') {
 }
 if ($ghostRenderer -notmatch 'renderBody' -or
     $ghostRenderer -notmatch 'renderPlane' -or
+    $ghostRenderer -notmatch 'renderEdgeLine' -or
     $ghostRenderer -notmatch 'GLOW_ALPHA = 0\.18F' -or
-    $ghostRenderer -notmatch 'TRAIL_NEAR_ALPHA = 0\.22F' -or
-    $ghostRenderer -notmatch 'TRAIL_FAR_ALPHA = 0\.09F' -or
-    $ghostRenderer -notmatch 'TRAIL_NEAR_OFFSET = 0\.28F' -or
-    $ghostRenderer -notmatch 'TRAIL_FAR_OFFSET = 0\.65F') {
-    $failures.Add('katana ghost wave renderer lacks the textured body, glow and short trail layers')
+    $ghostRenderer -notmatch 'VISUAL_SURFACE_OFFSET = 0\.003F') {
+    $failures.Add('katana ghost wave renderer lacks the zero-thickness body, glow and thin edge line layers')
+}
+if ($ghostRenderer -match 'TRAIL_|VISUAL_TILT') {
+    $failures.Add('katana ghost wave renderer must not keep parallel trails or a fixed visual tilt')
 }
 $slashOgg = Join-Path $projectRoot 'main/resources/assets/mysticartifacts/sounds/katana_slash.ogg'
 if (-not (Test-Path -LiteralPath $slashOgg)) {

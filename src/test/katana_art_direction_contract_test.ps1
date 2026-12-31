@@ -12,14 +12,18 @@ $slash = Get-Content -Raw $slashPath
 $circle = Get-Content -Raw $circlePath
 $ghostRenderer = Get-Content -Raw $ghostRendererPath
 $ghostMesh = Get-Content -Raw $ghostMeshPath
+$geometryPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/entity/KatanaGhostWaveGeometry.java'
+$geometryTestPath = Join-Path $projectRoot 'test/java/com/uniye/mysticartifacts/entity/KatanaGhostWaveGeometryTest.java'
+$geometry = Get-Content -Raw $geometryPath
+$geometryTest = Get-Content -Raw $geometryTestPath
 $failures = @()
 
 foreach ($check in @(
     @{ Text = $mesh; Name = 'blood arc mesh'; Tokens = @('renderBloodArcLayer', 'segmentAlpha', 'drawSide', 'OUTER_SPIKE') },
     @{ Text = $slash; Name = 'slash renderer'; Tokens = @('STYLE_DASH', 'STYLE_GHOST', 'KatanaGhostWaveRenderer.render') },
     @{ Text = $circle; Name = 'circle slash renderer'; Tokens = @('renderCircleBloodArc', 'pulse', 'renderCoreRing') },
-    @{ Text = $ghostRenderer; Name = 'ghost wave renderer'; Tokens = @('katana_ghost_wave.png', 'GLOW_SCALE', 'GLOW_ALPHA', 'TRAIL_NEAR_OFFSET', 'TRAIL_FAR_OFFSET', 'renderBody', 'renderPlane', 'debugGhostWave') },
-    @{ Text = $ghostMesh; Name = 'ghost wave mesh'; Tokens = @('BODY_VERTICES', 'renderBody', 'renderPlane', 'renderDebugLines') }
+    @{ Text = $ghostRenderer; Name = 'ghost wave renderer'; Tokens = @('katana_ghost_wave.png', 'GLOW_SCALE', 'GLOW_ALPHA', 'VISUAL_SURFACE_OFFSET', 'renderBody', 'renderPlane', 'renderEdgeLine', 'debugGhostWave') },
+    @{ Text = $ghostMesh; Name = 'ghost wave mesh'; Tokens = @('PLANE_VERTICES', 'EDGE_VERTICES', 'renderBody', 'renderPlane', 'renderEdgeLine', 'renderDebugLines') }
 )) {
     foreach ($token in $check.Tokens) {
         if ($check.Text -notlike "*$token*") {
@@ -53,6 +57,21 @@ if (-not (Test-Path -LiteralPath $texturePath)) {
     } finally {
         $bitmap.Dispose()
     }
+}
+
+# 新姿态：月牙平面竖直且包含飞行轴；轴向只见薄线（视觉厚度 0 + 0.02 刃线），侧向见完整月牙面
+foreach ($token in @('crescent width spans vertically', 'crescent height spans along flight axis',
+        'collision thickness lies along lateral normal', 'tips should spread vertically along local +X',
+        'convex apex must point along flight direction', 'tips should trail behind flight direction')) {
+    if ($geometryTest -notlike "*$token*") {
+        $failures += "ghost wave geometry test missing art-direction assertion: $token"
+    }
+}
+if ($geometry -notmatch 'VISUAL_THICKNESS = 0\.0F' -or $geometry -notmatch 'VISUAL_EDGE_HALF_WIDTH = 0\.01F') {
+    $failures += 'ghost wave must keep zero visual thickness with extremely thin edge compensation'
+}
+if ($geometry -like '*横翼轴*') {
+    $failures += 'ghost wave geometry must not keep the old horizontal-plane lateral-wing mapping'
 }
 
 if ($failures.Count -gt 0) {

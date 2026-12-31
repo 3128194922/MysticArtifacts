@@ -36,8 +36,4 @@ public final class HeavyAxeFallLogic {
         int damage = (int) raw;
         return raw > (float) damage ? damage + 1 : damage;
     }
-
-    public static boolean shouldApplyDirectDamage(boolean fallImmune) {
-        return fallImmune;
-    }
 }

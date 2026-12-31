@@ -19,8 +19,12 @@ public final class KatanaGhostWaveGeometry {
     public static final float WIDTH = 3.2F;
     /** 剑气整体高度（画布纵向，对应贴图 V 轴）。 */
     public static final float HEIGHT = 1.6F;
-    /** 有效碰撞厚度（沿 forward 方向）。 */
+    /** 有效碰撞厚度（沿 forward 方向），仅用于服务端伤害/方块判定，与视觉平面厚度分离。 */
     public static final float THICKNESS = 0.32F;
+    /** 视觉厚度：0，渲染只生成单层平面月牙。 */
+    public static final float VISUAL_THICKNESS = 0.0F;
+    /** 轴向视角可见性补偿刃线的半厚度（沿平面法线 ±0.01 格，总宽 0.02 格）。 */
+    public static final float VISUAL_EDGE_HALF_WIDTH = 0.01F;
     /** 月牙沿水平方向的分段数（16~24 区间内取 24）。 */
     public static final int SEGMENTS = 24;
     public static final float HALF_WIDTH = WIDTH * 0.5F;
@@ -248,14 +252,61 @@ public final class KatanaGhostWaveGeometry {
                 : DEFAULT_RANGE;
     }
 
+    /** 沿发射射线搜索最大的不嵌入方块盒子的出生距离；无可用位置返回 NaN。 */
+    public static double findClearSpawnDistance(double baseX, double baseY, double baseZ,
+                                                Orientation orientation,
+                                                double dirX, double dirY, double dirZ,
+                                                double desiredDistance, double minimumDistance,
+                                                double step, List<Bounds> boxes) {
+        if (!(desiredDistance >= minimumDistance) || !(step > 1.0E-4D)) {
+            return Double.NaN;
+        }
+        double length = Math.sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ);
+        if (!(length > 1.0E-6D) || Double.isNaN(length) || Double.isInfinite(length)) {
+            return Double.NaN;
+        }
+        double dx = dirX / length;
+        double dy = dirY / length;
+        double dz = dirZ / length;
+        for (double d = desiredDistance; d >= minimumDistance - 1.0E-6D; d -= step) {
+            double cx = baseX + dx * d;
+            double cy = baseY + dy * d;
+            double cz = baseZ + dz * d;
+            if (!overlapsBoxes(cx, cy, cz, orientation, boxes)) {
+                return d;
+            }
+        }
+        return Double.NaN;
+    }
+
+    /** 静态姿态（零位移）下月牙是否与任意方块盒子相交。 */
+    public static boolean overlapsBoxes(double cx, double cy, double cz, Orientation orientation,
+                                        List<Bounds> boxes) {
+        if (boxes == null || boxes.isEmpty()) {
+            return false;
+        }
+        Bounds shape = bounds(cx, cy, cz, orientation).inflate(SAT_EPSILON);
+        for (int index = 0; index < boxes.size(); index++) {
+            Bounds box = boxes.get(index);
+            if (!shape.intersects(box)) {
+                continue;
+            }
+            if (Float.isFinite(sweepSegmentsVsBox(cx, cy, cz, orientation, 0.0D, 0.0D, 0.0D, box))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ---- 姿态基 ----
 
     /**
      * 由飞行方向与滚转角构建弹体局部正交基。
      *
-     * <p>局部坐标映射：{@code +X} 为横翼轴，{@code +Y} 为飞行反方向（局部凸刃位于 -Y，
-     * 因此凸刃朝飞行方向、两翼在后），{@code +Z} 为月牙平面法线（碰撞厚度方向）。
-     * 滚转围绕飞行方向旋转横翼轴与平面法线，分量投影与飞行方向保持一致。
+     * <p>局部坐标映射：{@code +X} 为平面内竖直轴（月牙宽度 / 两尖方向，水平飞行时即世界上方），
+     * {@code +Y} 为飞行反方向（局部凸刃位于 -Y，因此凸刃朝飞行方向、两尖在后），
+     * {@code +Z} 为月牙平面法线（碰撞厚度方向，roll=0 时为水平侧向）。
+     * 月牙平面由局部 +X 与局部 +Y 张成，始终包含飞行轴；滚转围绕飞行方向旋转局部 +X 与局部 +Z。
      * 垂直或接近垂直方向时使用水平回退轴，保证结果有限、无 NaN。</p>
      */
     public static Orientation orientation(float dirX, float dirY, float dirZ, float rollDegrees) {
@@ -297,7 +348,7 @@ public final class KatanaGhostWaveGeometry {
         double roll = Double.isFinite(rollDegrees) ? Math.toRadians(rollDegrees) : 0.0D;
         double cos = Math.cos(roll);
         double sin = Math.sin(roll);
-        // 绕飞行方向滚转：横翼轴 (local +X) 向平面法线 (local +Z) 倾斜
+        // 绕飞行方向滚转：rolledRx 为法线（局部 +Z），rolledFx 为平面内竖直轴（局部 +X）
         double rolledRx = rx * cos + ux * sin;
         double rolledRy = ry * cos + uy * sin;
         double rolledRz = rz * cos + uz * sin;
@@ -306,8 +357,8 @@ public final class KatanaGhostWaveGeometry {
         double rolledFz = uz * cos - rz * sin;
 
         return new Orientation(
-                (float) rolledFx, (float) rolledFy, (float) rolledFz,
                 (float) rolledRx, (float) rolledRy, (float) rolledRz,
+                (float) rolledFx, (float) rolledFy, (float) rolledFz,
                 (float) -fx, (float) -fy, (float) -fz);
     }
 
@@ -545,13 +596,13 @@ public final class KatanaGhostWaveGeometry {
         }
     }
 
-    /** 弹体局部正交基（已应用滚转）；三个字段依次为局部 +Z / +X / +Y 轴的世界列向量。 */
+    /** 弹体局部正交基（已应用滚转）；三个字段依次为局部 +Z（法线）/ +X（平面竖直轴）/ +Y（飞行反方向）轴的世界列向量。 */
     public static final class Orientation {
-        /** 局部 +Z 轴：月牙平面法线（碰撞厚度方向，随滚转）。 */
+        /** 局部 +Z 轴：月牙平面法线（碰撞厚度方向，roll=0 时为水平侧向）。 */
         public final float fx;
         public final float fy;
         public final float fz;
-        /** 局部 +X 轴：两翼横向轴（随滚转）。 */
+        /** 局部 +X 轴：平面内竖直轴 / 两尖方向（水平飞行时即世界上方）。 */
         public final float rx;
         public final float ry;
         public final float rz;
@@ -603,6 +654,12 @@ public final class KatanaGhostWaveGeometry {
         public Bounds inflate(double amount) {
             return new Bounds(minX - amount, minY - amount, minZ - amount,
                     maxX + amount, maxY + amount, maxZ + amount);
+        }
+
+        public boolean intersects(Bounds other) {
+            return this.minX <= other.maxX && this.maxX >= other.minX
+                    && this.minY <= other.maxY && this.maxY >= other.minY
+                    && this.minZ <= other.maxZ && this.maxZ >= other.minZ;
         }
     }
 }

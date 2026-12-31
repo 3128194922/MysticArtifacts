@@ -63,7 +63,10 @@ public class KatanaSlashEntity extends Projectile {
             SynchedEntityData.defineId(KatanaSlashEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> WAVE_DIR_Z =
             SynchedEntityData.defineId(KatanaSlashEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> FADE_AGE =
+            SynchedEntityData.defineId(KatanaSlashEntity.class, EntityDataSerializers.INT);
     private static final int MAX_LIFETIME = 80;
+    private static final int GHOST_FADE_TICKS = 6;
     private static final double GHOST_SPEED = 2.5D;
     private static final float GHOST_ROLL_RANGE_DEGREES = 35.0F;
     private static final float GHOST_FIXED_BASE_SIZE = 1.0F;
@@ -71,9 +74,9 @@ public class KatanaSlashEntity extends Projectile {
     private static final float VISUAL_OFFSET_RANGE_DEGREES = 20.0F;
     private static final float VISUAL_SIZE_MIN = 0.92F;
     private static final float VISUAL_SIZE_MAX = 1.08F;
-    /** 发射点相对眼睛的竖直基线偏移（沿用旧发射位置）。 */
-    private static final double GHOST_SPAWN_VERTICAL_OFFSET = 0.35D;
+    /** 发射点位于视线上（与眼睛共线），保证第一人称沿飞行轴观察时月牙平面包含镜头。 */
     private static final double GHOST_SPAWN_DISTANCE = 1.0D;
+    private static final double GHOST_SPAWN_CLEARANCE_STEP = 0.1D;
 
     private ItemStack attackStack = ItemStack.EMPTY;
     private final Set<UUID> hitTargets = new HashSet<>();
@@ -97,7 +100,7 @@ public class KatanaSlashEntity extends Projectile {
         slash.setRotationRoll(randomSymmetric(random, VISUAL_ROLL_RANGE_DEGREES));
         slash.setRotationOffset(randomSymmetric(random, VISUAL_OFFSET_RANGE_DEGREES));
         slash.setBaseSize(randomBetween(random, VISUAL_SIZE_MIN, VISUAL_SIZE_MAX));
-        slash.setPos(player.getX(), player.getY() + player.getBbHeight() * 0.55D, player.getZ());
+        slash.setPos(player.getX(), player.getEyeY(), player.getZ());
         slash.setYRot(player.getYRot());
         slash.setXRot(player.getXRot());
         slash.setDeltaMovement(dashVector);
@@ -110,8 +113,8 @@ public class KatanaSlashEntity extends Projectile {
     }
 
     /**
-     * 鬼刀剑气：严格沿玩家准星方向飞行，滚转角在发射时随机一次（±35°）并同步，
-     * 飞行中保持稳定；发射点沿用原位置，并在玩家到发射点之间做方块阻挡检查。
+     * 鬼刀剑气：沿玩家准星方向飞行，滚转角在发射时随机一次（±35°）并同步。
+     * 出生点沿视线射线搜索不嵌入方块的最大距离，兼顾地面/侧墙且不穿墙。
      */
     public static KatanaSlashEntity createGhostSlash(Level level, Player player, ItemStack stack) {
         RandomSource random = level.random;
@@ -123,19 +126,10 @@ public class KatanaSlashEntity extends Projectile {
         slash.setRotationOffset(0.0F);
         slash.setBaseSize(GHOST_FIXED_BASE_SIZE);
 
-        Vec3 look = player.getLookAngle();
-        double lookLength = look.length();
-        if (!(lookLength > 1.0E-6D)) {
-            look = new Vec3(0.0D, 0.0D, 1.0D);
-        } else if (Math.abs(lookLength - 1.0D) > 1.0E-6D) {
-            look = look.scale(1.0D / lookLength);
-        }
+        Vec3 look = normalizeLook(player.getLookAngle());
         Vec3 eye = player.getEyePosition();
-        Vec3 desired = new Vec3(
-                player.getX() + look.x * GHOST_SPAWN_DISTANCE,
-                player.getEyeY() - GHOST_SPAWN_VERTICAL_OFFSET + look.y * GHOST_SPAWN_DISTANCE,
-                player.getZ() + look.z * GHOST_SPAWN_DISTANCE);
-        Vec3 spawn = resolveGhostSpawn(level, player, eye, desired);
+        Vec3 desired = eye.add(look.scale(GHOST_SPAWN_DISTANCE));
+        Vec3 spawn = resolveGhostSpawn(level, player, slash, look, desired);
 
         slash.setPos(spawn.x, spawn.y, spawn.z);
         slash.setWaveDirection(look.x, look.y, look.z);
@@ -146,8 +140,44 @@ public class KatanaSlashEntity extends Projectile {
         return slash;
     }
 
-    /** 保持原发射位置，但若玩家与发射点之间被方块阻挡，则停在障碍物前 0.05 格。 */
-    private static Vec3 resolveGhostSpawn(Level level, Player player, Vec3 eye, Vec3 desired) {
+    private static Vec3 normalizeLook(Vec3 look) {
+        double length = look.length();
+        if (!(length > 1.0E-6D)) {
+            return new Vec3(0.0D, 0.0D, 1.0D);
+        }
+        if (Math.abs(length - 1.0D) <= 1.0E-6D) {
+            return look;
+        }
+        return look.scale(1.0D / length);
+    }
+
+    /**
+     * 沿视线射线搜索不嵌入方块的出生点；射线与视线共线，月牙平面始终包含镜头。
+     * 找不到空闲位置时退回中心射线阻挡点，首 tick 以 t=0 命中进入仅视觉淡出（可见、不穿墙）。
+     */
+    private static Vec3 resolveGhostSpawn(Level level, Player player, KatanaSlashEntity slash,
+                                          Vec3 look, Vec3 desired) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return desired;
+        }
+        Vec3 eye = player.getEyePosition();
+        KatanaGhostWaveGeometry.Orientation orientation = KatanaGhostWaveGeometry.orientation(
+                (float) look.x, (float) look.y, (float) look.z, slash.getRotationRoll());
+        KatanaGhostWaveGeometry.Bounds swept = KatanaGhostWaveGeometry.sweptBounds(
+                eye.x, eye.y, eye.z, orientation,
+                look.x * GHOST_SPAWN_DISTANCE, look.y * GHOST_SPAWN_DISTANCE,
+                look.z * GHOST_SPAWN_DISTANCE);
+        slash.collectBlockBoxes(serverLevel, swept);
+        double clearDistance = KatanaGhostWaveGeometry.findClearSpawnDistance(
+                eye.x, eye.y, eye.z, orientation, look.x, look.y, look.z,
+                GHOST_SPAWN_DISTANCE, 0.0D, GHOST_SPAWN_CLEARANCE_STEP, slash.scratchBlockBoxes);
+        if (Double.isFinite(clearDistance)) {
+            return eye.add(look.scale(clearDistance));
+        }
+        return clipGhostSpawn(serverLevel, player, eye, desired);
+    }
+
+    private static Vec3 clipGhostSpawn(Level level, Player player, Vec3 eye, Vec3 desired) {
         Vec3 delta = desired.subtract(eye);
         double distance = delta.length();
         if (distance < 1.0E-4D) {
@@ -193,6 +223,28 @@ public class KatanaSlashEntity extends Projectile {
 
     public float getBaseSize() {
         return this.entityData.get(BASE_SIZE);
+    }
+
+    public void setFadeAge(int age) {
+        this.entityData.set(FADE_AGE, age);
+    }
+
+    public int getFadeAge() {
+        return this.entityData.get(FADE_AGE);
+    }
+
+    public boolean isFading() {
+        return getFadeAge() >= 0;
+    }
+
+    /** 渲染透明度：活动期 1.0，撞墙/到达射程后的仅视觉淡出阶段线性衰减到 0。 */
+    public float getFadeAlpha(float partialTicks) {
+        int age = getFadeAge();
+        if (age < 0) {
+            return 1.0F;
+        }
+        float remaining = (GHOST_FADE_TICKS - (age + partialTicks)) / (float) GHOST_FADE_TICKS;
+        return Math.max(0.0F, Math.min(1.0F, remaining));
     }
 
     /** 同步的飞行单位方向向量（客户端渲染与服务端碰撞共用）。 */
@@ -258,6 +310,7 @@ public class KatanaSlashEntity extends Projectile {
         this.entityData.define(WAVE_DIR_X, 0.0F);
         this.entityData.define(WAVE_DIR_Y, 0.0F);
         this.entityData.define(WAVE_DIR_Z, 1.0F);
+        this.entityData.define(FADE_AGE, -1);
     }
 
     @Override
@@ -307,18 +360,34 @@ public class KatanaSlashEntity extends Projectile {
                 return;
             }
         }
+        if (isFading()) {
+            if (serverSide) {
+                int nextFade = getFadeAge() + 1;
+                if (nextFade >= GHOST_FADE_TICKS) {
+                    this.discard();
+                    return;
+                }
+                setFadeAge(nextFade);
+            }
+            return;
+        }
 
         Vec3 motion = getWaveDirection().scale(GHOST_SPEED);
+        if (!serverSide) {
+            // 客户端仅做视觉外推；生命周期完全由服务端同步决定，避免客户端提前 discard。
+            this.setDeltaMovement(motion);
+            this.setPos(this.getX() + motion.x, this.getY() + motion.y, this.getZ() + motion.z);
+            return;
+        }
         double range = ghostRange();
         double remaining = range - this.distanceTravelled;
         if (remaining <= 0.0D) {
-            this.discard();
+            enterGhostFade();
             return;
         }
         double stepLength = motion.length();
         boolean rangeCapped = stepLength >= remaining;
         if (rangeCapped) {
-            // 最后一步按剩余射程截短，保证总射程仍为配置值
             motion = motion.scale(remaining / stepLength);
         }
         this.setDeltaMovement(motion);
@@ -326,8 +395,7 @@ public class KatanaSlashEntity extends Projectile {
         KatanaGhostWaveGeometry.Orientation orientation = getWaveOrientation();
 
         float blockHitT = Float.POSITIVE_INFINITY;
-        if (serverSide && this.getOwner() instanceof Player player
-                && this.level() instanceof ServerLevel serverLevel) {
+        if (this.getOwner() instanceof Player player && this.level() instanceof ServerLevel serverLevel) {
             blockHitT = findEarliestBlockHit(serverLevel, origin, orientation, motion);
             damageGhostTargets(player, origin, orientation, motion, blockHitT);
         }
@@ -338,15 +406,20 @@ public class KatanaSlashEntity extends Projectile {
                         origin.y + motion.y * blockHitT,
                         origin.z + motion.z * blockHitT);
             }
-            this.discard();
+            enterGhostFade();
             return;
         }
 
         this.setPos(origin.x + motion.x, origin.y + motion.y, origin.z + motion.z);
         this.distanceTravelled += motion.length();
         if (rangeCapped || this.distanceTravelled >= range) {
-            this.discard();
+            enterGhostFade();
         }
+    }
+
+    /** 进入仅视觉淡出阶段：停止移动与伤害，淡出结束后由服务端移除。 */
+    private void enterGhostFade() {
+        this.setFadeAge(0);
     }
 
     private static double ghostRange() {
@@ -414,12 +487,23 @@ public class KatanaSlashEntity extends Projectile {
                                        KatanaGhostWaveGeometry.Orientation orientation, Vec3 motion) {
         KatanaGhostWaveGeometry.Bounds swept = KatanaGhostWaveGeometry.sweptBounds(
                 origin.x, origin.y, origin.z, orientation, motion.x, motion.y, motion.z);
-        int minX = Mth.floor(swept.minX() - 1.0E-3D);
-        int minY = Mth.floor(swept.minY() - 1.0E-3D);
-        int minZ = Mth.floor(swept.minZ() - 1.0E-3D);
-        int maxX = Mth.floor(swept.maxX() + 1.0E-3D);
-        int maxY = Mth.floor(swept.maxY() + 1.0E-3D);
-        int maxZ = Mth.floor(swept.maxZ() + 1.0E-3D);
+        collectBlockBoxes(serverLevel, swept);
+        if (this.scratchBlockBoxes.isEmpty()) {
+            return Float.POSITIVE_INFINITY;
+        }
+        return KatanaGhostWaveGeometry.sweepSegmentsVsBoxes(
+                origin.x, origin.y, origin.z, orientation, motion.x, motion.y, motion.z,
+                this.scratchBlockBoxes);
+    }
+
+    /** 收集给定世界包围盒内所有方块的碰撞 VoxelShape AABB 到 scratchBlockBoxes。 */
+    private void collectBlockBoxes(ServerLevel serverLevel, KatanaGhostWaveGeometry.Bounds area) {
+        int minX = Mth.floor(area.minX() - 1.0E-3D);
+        int minY = Mth.floor(area.minY() - 1.0E-3D);
+        int minZ = Mth.floor(area.minZ() - 1.0E-3D);
+        int maxX = Mth.floor(area.maxX() + 1.0E-3D);
+        int maxY = Mth.floor(area.maxY() + 1.0E-3D);
+        int maxZ = Mth.floor(area.maxZ() + 1.0E-3D);
 
         this.scratchBlockBoxes.clear();
         for (int x = minX; x <= maxX; x++) {
@@ -442,7 +526,6 @@ public class KatanaSlashEntity extends Projectile {
                     List<AABB> boxes = shape.toAabbs();
                     for (int index = 0; index < boxes.size(); index++) {
                         AABB box = boxes.get(index);
-                        // VoxelShape.toAabbs() 返回的是方块局部坐标，需要加上方块坐标转换为世界坐标
                         this.scratchBlockBoxes.add(new KatanaGhostWaveGeometry.Bounds(
                                 box.minX + x, box.minY + y, box.minZ + z,
                                 box.maxX + x, box.maxY + y, box.maxZ + z));
@@ -450,12 +533,6 @@ public class KatanaSlashEntity extends Projectile {
                 }
             }
         }
-        if (this.scratchBlockBoxes.isEmpty()) {
-            return Float.POSITIVE_INFINITY;
-        }
-        return KatanaGhostWaveGeometry.sweepSegmentsVsBoxes(
-                origin.x, origin.y, origin.z, orientation, motion.x, motion.y, motion.z,
-                this.scratchBlockBoxes);
     }
 
     private boolean damageTarget(Player player, LivingEntity target, double multiplier, DamageSource source) {
@@ -485,6 +562,7 @@ public class KatanaSlashEntity extends Projectile {
         if (tag.contains("BaseSize")) {
             setBaseSize(tag.getFloat("BaseSize"));
         }
+        setFadeAge(tag.contains("FadeAge") ? tag.getInt("FadeAge") : -1);
         if (tag.contains("WaveDirX") && tag.contains("WaveDirY") && tag.contains("WaveDirZ")) {
             setWaveDirection(tag.getFloat("WaveDirX"), tag.getFloat("WaveDirY"), tag.getFloat("WaveDirZ"));
         } else {
@@ -505,8 +583,10 @@ public class KatanaSlashEntity extends Projectile {
             }
         }
         if (getStyle() == STYLE_GHOST) {
-            Vec3 direction = getWaveDirection();
-            this.setDeltaMovement(direction.scale(GHOST_SPEED));
+            if (!isFading()) {
+                Vec3 direction = getWaveDirection();
+                this.setDeltaMovement(direction.scale(GHOST_SPEED));
+            }
             this.reapplyPosition();
         }
     }
@@ -522,6 +602,7 @@ public class KatanaSlashEntity extends Projectile {
         tag.putFloat("RotationRoll", getRotationRoll());
         tag.putFloat("RotationOffset", getRotationOffset());
         tag.putFloat("BaseSize", getBaseSize());
+        tag.putInt("FadeAge", getFadeAge());
         Vec3 direction = getWaveDirection();
         tag.putFloat("WaveDirX", (float) direction.x);
         tag.putFloat("WaveDirY", (float) direction.y);

@@ -27,7 +27,21 @@ if ($ghostRendererText -notmatch 'getWaveOrientation\(\)') {
     $failures.Add('Ghost wave renderer must use the shared wave orientation')
 }
 if ($geometryText -notmatch '\(float\) -fx, \(float\) -fy, \(float\) -fz\)') {
-    $failures.Add('Ghost wave geometry must map local +Y opposite the flight direction (convex leads, wings trail)')
+    $failures.Add('Ghost wave geometry must map local +Y opposite the flight direction (convex leads, tips trail)')
+}
+if ($geometryText -notmatch 'new Orientation\(\s*\(float\) rolledRx, \(float\) rolledRy, \(float\) rolledRz,\s*\(float\) rolledFx, \(float\) rolledFy, \(float\) rolledFz,') {
+    $failures.Add('Ghost wave geometry must map local +Z to the lateral plane normal and local +X to the vertical in-plane axis')
+}
+if ($geometryText -notmatch 'baseRight = normalize\(worldUp × forward\)' -or
+    $geometryText -notmatch 'baseUp = forward × baseRight') {
+    $failures.Add('Ghost wave orientation must build baseRight from worldUp × forward and baseUp from forward × baseRight')
+}
+if ($geometryText -notmatch 'rolledRx = rx \* cos \+ ux \* sin' -or
+    $geometryText -notmatch 'rolledFx = ux \* cos - rx \* sin') {
+    $failures.Add('Ghost wave roll must rotate the lateral normal and the vertical in-plane axis around flight direction')
+}
+if ($geometryText -match '为横翼轴') {
+    $failures.Add('Ghost wave geometry still carries the old horizontal-plane (lateral wing) mapping')
 }
 
 if ($failures.Count -gt 0) {

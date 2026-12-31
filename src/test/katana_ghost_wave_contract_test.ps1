@@ -36,6 +36,8 @@ if ($geometry -match 'net\.minecraft\.client|com\.mojang\.blaze3d') {
     $failures.Add('KatanaGhostWaveGeometry must stay on the common side without client imports')
 }
 foreach ($token in @('WIDTH = 3.2F', 'HEIGHT = 1.6F', 'THICKNESS = 0.32F', 'SEGMENTS = 24',
+        'VISUAL_THICKNESS = 0.0F', 'VISUAL_EDGE_HALF_WIDTH = 0.01F',
+        'findClearSpawnDistance(', 'overlapsBoxes(',
         'sweepSegmentsVsBox(', 'sweepSegmentsVsBoxes(', 'orientation(', 'sweptBounds(', 'effectiveGhostRange(')) {
     if ($geometry -notlike "*$token*") {
         $failures.Add("KatanaGhostWaveGeometry missing token: $token")
@@ -48,7 +50,10 @@ foreach ($token in @('WAVE_DIR_X', 'WAVE_DIR_Y', 'WAVE_DIR_Z', 'GHOST_ROLL_RANGE
         'setWaveDirection(dashVector.x', 'getWaveOrientation()',
         'super.readAdditionalSaveData(tag)', 'super.addAdditionalSaveData(tag)',
         'HitTargets', 'WaveDirX', 'getCollisionShape(', 'getChunkSource().hasChunk(',
-        'makeBoundingBox()', 'sweepSegmentsVsBox(', 'getEntitiesOfClass(LivingEntity.class, broadPhase')) {
+        'makeBoundingBox()', 'sweepSegmentsVsBox(', 'getEntitiesOfClass(LivingEntity.class, broadPhase',
+        'GHOST_FADE_TICKS = 6', 'FADE_AGE', 'setFadeAge(', 'isFading()', 'getFadeAlpha(',
+        'enterGhostFade(', 'findClearSpawnDistance(', 'collectBlockBoxes(',
+        'GHOST_SPAWN_CLEARANCE_STEP = 0.1D')) {
     if ($entity -notlike "*$token*") {
         $failures.Add("KatanaSlashEntity missing token: $token")
     }
@@ -69,53 +74,65 @@ if ($entity -notmatch 'GHOST_ROLL_RANGE_DEGREES' -or $entity -match 'createGhost
     $failures.Add('Ghost slash must not randomize launch yaw/pitch; only roll is random in [-35, 35]')
 }
 
-# 渲染：新贴图、白顶点色、三层视觉、距离简化、调试轮廓
-foreach ($token in @('katana_ghost_wave.png', 'renderBody(', 'renderPlane(',
-        'GLOW_SCALE = 1.06F', 'GLOW_ALPHA = 0.18F', 'TRAIL_NEAR_OFFSET = 0.28F',
-        'TRAIL_NEAR_ALPHA = 0.22F', 'TRAIL_FAR_OFFSET = 0.65F', 'TRAIL_FAR_ALPHA = 0.09F',
-        'VISUAL_TILT_X_DEGREES = -30.0F',
-        'TILTED_NORMAL_Y = -(float) Math.sin(VISUAL_TILT_X_RADIANS)',
-        'TILTED_NORMAL_Z = (float) Math.cos(VISUAL_TILT_X_RADIANS)',
-        'Axis.XP.rotationDegrees(VISUAL_TILT_X_DEGREES)',
-        'translate(normalOffsetX, normalOffsetY, normalOffsetZ)',
-        'translate(normalOffsetX, backOffset + normalOffsetY, normalOffsetZ)',
+if ($entity -match 'if \(!serverSide\) \{[^}]*discard\(') {
+    $failures.Add('Client-side ghost wave tick must not discard before the server removes it')
+}
+foreach ($token in @('GHOST_FADE_TICKS = 6', 'setFadeAge(', 'isFading()', 'getFadeAlpha(',
+        'enterGhostFade(', 'findClearSpawnDistance(', 'collectBlockBoxes(',
+        'GHOST_SPAWN_CLEARANCE_STEP = 0.1D')) {
+    if ($entity -notlike "*$token*") {
+        $failures.Add("KatanaSlashEntity missing lifecycle token: $token")
+    }
+}
+if ($entity -notmatch 'if \(isFading\(\)\)') {
+    $failures.Add('KatanaSlashEntity must stop movement and damage during visual fade')
+}
+if ($entity -notmatch 'if \(blockHitT <= 1\.0F\)[\s\S]{0,600}?enterGhostFade\(\)') {
+    $failures.Add('Block impact must enter visual-only fade instead of instant discard')
+}
+if ($entity -notmatch 'if \(rangeCapped \|\| this\.distanceTravelled >= range\) \{\s*enterGhostFade\(\)') {
+    $failures.Add('Range end must enter visual-only fade instead of instant discard')
+}
+if ($entity -match 'if \(blockHitT <= 1\.0F\)[\s\S]{0,600}?this\.discard\(\)') {
+    $failures.Add('Block impact must not immediately discard the ghost wave')
+}
+if ($entity -notmatch 'findClearSpawnDistance\(') {
+    $failures.Add('KatanaSlashEntity must resolve spawn clearance with the shared crescent geometry')
+}
+
+# 渲染：新贴图、白顶点色、零厚度平面+极细刃线、距离简化、调试轮廓
+foreach ($token in @('katana_ghost_wave.png', 'renderBody(', 'renderPlane(', 'renderEdgeLine(',
+        'GLOW_SCALE = 1.06F', 'GLOW_ALPHA = 0.18F', 'VISUAL_SURFACE_OFFSET = 0.003F',
+        'double normalX = orientation.fx;', 'double normalY = orientation.fy;',
+        'double normalZ = orientation.fz;',
         'double facing = dx * normalX + dy * normalY + dz * normalZ',
+        'poseStack.translate(0.0D, 0.0D, side * VISUAL_SURFACE_OFFSET)',
+        'getFadeAlpha(partialTicks)',
         'getBaseSize()', 'FAR_EFFECT_DISTANCE_SQR', 'debugGhostWave', 'renderDebugLines(')) {
     if ($ghostRenderer -notlike "*$token*") {
         $failures.Add("KatanaGhostWaveRenderer missing token: $token")
     }
 }
 
-# 视觉倾斜：仅渲染层约 30 度局部 X 负角；月牙、辉光、尾迹各自绕中心同倾角
-if ($ghostRenderer -notmatch 'VISUAL_TILT_X_DEGREES\s*=\s*-30\.0F') {
-    $failures.Add('Ghost wave visual tilt must be a fixed -30 degrees around local X')
+# 需求1/2：取消固定视觉倾角、立体侧壁与多条平行尾迹，平面直接跟随真实朝向。
+foreach ($forbidden in @('VISUAL_TILT', 'TILTED_NORMAL', 'Axis.XP', 'rotationDegrees',
+        'TRAIL_NEAR', 'TRAIL_FAR', 'backOffset', 'renderTrail(')) {
+    if ($ghostRenderer -like "*$forbidden*") {
+        $failures.Add("KatanaGhostWaveRenderer still contains forbidden visual token: $forbidden")
+    }
 }
-$tiltRotationPattern = 'Axis\.XP\.rotationDegrees\(VISUAL_TILT_X_DEGREES\)'
-$tiltRotationCount = [regex]::Matches($ghostRenderer, $tiltRotationPattern).Count
-if ($tiltRotationCount -ne 3) {
-    $failures.Add("Ghost wave body, glow and trail must each apply the visual tilt exactly once, found $tiltRotationCount")
+if ($ghostRenderer -notmatch 'double facing = dx \* normalX \+ dy \* normalY \+ dz \* normalZ') {
+    $failures.Add('Ghost wave glow facing must be judged against the real crescent plane normal')
 }
-if ($ghostRenderer -notmatch 'poseStack\.mulPose\(Axis\.XP\.rotationDegrees\(VISUAL_TILT_X_DEGREES\)\);\s*KatanaGhostWaveMesh\.renderBody\(') {
-    $failures.Add('Ghost wave body must be rendered under the local X visual tilt')
+if ($ghostRenderer -notmatch 'poseStack\.translate\(0\.0D, 0\.0D, side \* VISUAL_SURFACE_OFFSET\);\s*poseStack\.scale\(GLOW_SCALE, GLOW_SCALE, 1\.0F\);\s*KatanaGhostWaveMesh\.renderPlane\(') {
+    $failures.Add('Ghost wave glow must offset along the real local normal and scale once inside the true plane')
 }
-if ($ghostRenderer -notmatch 'poseStack\.translate\(normalOffsetX, normalOffsetY, normalOffsetZ\);\s*poseStack\.mulPose\(Axis\.XP\.rotationDegrees\(VISUAL_TILT_X_DEGREES\)\);\s*poseStack\.scale\(GLOW_SCALE, GLOW_SCALE, 1\.0F\);\s*KatanaGhostWaveMesh\.renderPlane\(') {
-    $failures.Add('Ghost wave glow must rotate around its own center with the same visual tilt and scale within the tilted plane')
+if ($ghostRenderer -notmatch 'KatanaGhostWaveMesh\.renderEdgeLine\(poseStack, buffer\.getBuffer\(ADDITIVE_TYPE\)') {
+    $failures.Add('Ghost wave renderer must draw the thin edge visibility compensation line')
 }
-if ($ghostRenderer -notmatch 'poseStack\.translate\(normalOffsetX, backOffset \+ normalOffsetY, normalOffsetZ\);\s*poseStack\.mulPose\(Axis\.XP\.rotationDegrees\(VISUAL_TILT_X_DEGREES\)\);\s*poseStack\.scale\(scale, scale, 1\.0F\);\s*KatanaGhostWaveMesh\.renderPlane\(') {
-    $failures.Add('Ghost wave trail must rotate around its own center while keeping backOffset along original +Y and scale within the tilted plane')
+if ($ghostRenderer -notmatch 'double normalX = orientation\.fx;\s*double normalY = orientation\.fy;\s*double normalZ = orientation\.fz;') {
+    $failures.Add('Ghost wave glow facing must use the true world plane normal')
 }
-
-# 辉光可见面：使用倾斜后的月牙法线判断镜头侧，而不是未倾斜的 orientation.forward
-if ($ghostRenderer -notmatch 'double normalX = orientation\.ux \* TILTED_NORMAL_Y \+ orientation\.fx \* TILTED_NORMAL_Z;\s*double normalY = orientation\.uy \* TILTED_NORMAL_Y \+ orientation\.fy \* TILTED_NORMAL_Z;\s*double normalZ = orientation\.uz \* TILTED_NORMAL_Y \+ orientation\.fz \* TILTED_NORMAL_Z;\s*double facing = dx \* normalX \+ dy \* normalY \+ dz \* normalZ;') {
-    $failures.Add('Ghost wave glow facing must be judged against the tilted crescent normal')
-}
-if ($ghostRenderer -match 'double facing = dx \* orientation\.fx \+ dy \* orientation\.fy \+ dz \* orientation\.fz') {
-    $failures.Add('Ghost wave glow still judges facing with the untilted forward axis')
-}
-if ($ghostRenderer -notmatch 'double normalOffsetX = 0\.0D;\s*double normalOffsetY = TILTED_NORMAL_Y \* side \* SIDE_SURFACE_OFFSET;\s*double normalOffsetZ = TILTED_NORMAL_Z \* side \* SIDE_SURFACE_OFFSET;') {
-    $failures.Add('Ghost wave additive layers must offset along the local tilted normal in pose space; world normal is only for facing')
-}
-
 # 调试碰撞轮廓：继续使用未倾斜的真实几何，不叠加视觉倾斜
 $debugBlock = [regex]::Match($ghostRenderer, 'if \(debugOutlines\) \{[\s\S]*?poseStack\.popPose\(\);\s*\}')
 if (-not $debugBlock.Success) {
@@ -132,20 +149,43 @@ if ($oldRenderer -notmatch 'KatanaGhostWaveRenderer\.render' -or $oldRenderer -m
 if ($ghostRenderer -match '0xFF0000') {
     $failures.Add('Ghost wave body must keep texture colors (white vertex color), not tint 0xFF0000')
 }
+if ($ghostRenderer -match 'billboard|Billboard') {
+    $failures.Add('Ghost wave must not billboard toward the camera')
+}
 if ($oldRenderer -match 'renderAfterimages|renderEchoArc') {
     $failures.Add('Old ghost afterimage/echo arc path must be removed from KatanaSlashRenderer')
 }
 if ($ghostRenderer -match '135\.0F') {
     $failures.Add('Ghost wave must not rotate 135 degrees over its lifetime')
 }
-if ($ghostMesh -notmatch 'BODY_VERTICES' -or $ghostMesh -notmatch 'DEBUG_LINES' -or
-    $ghostMesh -notmatch 'buildBody\(\)') {
-    $failures.Add('KatanaGhostWaveMesh must precompute body/plane/debug geometry once')
+if ($ghostMesh -notmatch 'PLANE_VERTICES' -or $ghostMesh -notmatch 'EDGE_VERTICES' -or
+    $ghostMesh -notmatch 'DEBUG_LINES' -or $ghostMesh -notmatch 'buildPlane\(\)' -or
+    $ghostMesh -notmatch 'buildEdgeLine\(\)') {
+    $failures.Add('KatanaGhostWaveMesh must precompute single-plane, edge-line and debug geometry once')
 }
-if ($ghostMesh -notmatch 'renderBody' -or $ghostMesh -notmatch 'renderPlane' -or $ghostMesh -notmatch 'renderDebugLines') {
+if ($ghostMesh -notmatch 'renderBody' -or $ghostMesh -notmatch 'renderPlane' -or
+    $ghostMesh -notmatch 'renderEdgeLine' -or $ghostMesh -notmatch 'renderDebugLines') {
     $failures.Add('KatanaGhostWaveMesh is missing layered render entry points')
 }
-
+if ($ghostMesh -match 'HALF_THICKNESS|RIM_U|RIM_OUTER_V|RIM_INNER_V|addOuterRim|addInnerRim|addEndCap|addBackQuad') {
+    $failures.Add('KatanaGhostWaveMesh must not build solid thickness, side walls, rims or end caps')
+}
+if ($ghostMesh -notmatch 'x0, outer0, 0\.0F' -or $ghostMesh -notmatch 'x1, inner1, 0\.0F') {
+    $failures.Add('Ghost wave body must be a single zero-thickness plane at z=0')
+}
+if ($ghostMesh -notmatch 'VISUAL_EDGE_HALF_WIDTH') {
+    $failures.Add('Ghost wave edge line must use the narrow VISUAL_EDGE_HALF_WIDTH compensation')
+}
+$renderTypesText = Get-Content -Raw (Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaRenderTypes.java')
+if ($renderTypesText -notmatch 'ghostBody[\s\S]*?setCullState\(NO_CULL\)') {
+    $failures.Add('Ghost wave body render type must enable NO_CULL for a single double-sided plane')
+}
+if ($geometry -notmatch 'VISUAL_THICKNESS = 0\.0F') {
+    $failures.Add('KatanaGhostWaveGeometry must declare zero visual thickness')
+}
+if ($geometry -notmatch 'VISUAL_EDGE_HALF_WIDTH = 0\.01F') {
+    $failures.Add('KatanaGhostWaveGeometry must declare an extremely thin edge visibility width')
+}
 # ModEntities 的 4x4 注册供 STYLE_DASH 使用，不允许改动
 if ($entities -notmatch 'KATANA_SLASH[\s\S]*?\.sized\(4\.0F, 4\.0F\)') {
     $failures.Add('ModEntities KATANA_SLASH registration size must remain 4x4 for STYLE_DASH')
@@ -217,10 +257,28 @@ if (-not (Test-Path -LiteralPath $oldTexturePath)) {
 foreach ($token in @('testFrontCenterBladeHits', 'testConcaveCavityMisses', 'testTipsHit', 'testOutsideMisses',
         'testRollChangesCollision', 'testConvexLeadsAndFollowsAim', 'testVerticalAndNearVerticalNoNaN',
         'testHighSpeedSweep', 'testWallBeforeAndBehindTarget', 'testCrescentEdgeHitsWallAndCavityPasses',
-        'testNonFullBlockShapeBoxes', 'testRangeConfigurationHelper')) {
+        'testNonFullBlockShapeBoxes', 'testRangeConfigurationHelper',
+        'testVisualGeometryConstants', 'testOrientationMapping', 'testGroundTargetHitFromEyeLevel',
+        'testStandingOnGroundSpawnClear',
+        'testSpawnClearanceAgainstWallAndGround', 'testSpawnClearanceUpDownAndSlopes')) {
     if ($geometryTest -notlike "*$token*") {
         $failures.Add("KatanaGhostWaveGeometryTest missing test: $token")
     }
+}
+
+# 姿态平面返工：局部 +X 竖直、局部 +Z 水平侧向法线；站立地面出生不重叠且命中 0.9 高地面目标
+foreach ($token in @('crescent width spans vertically', 'crescent height spans along flight axis',
+        'collision thickness lies along lateral normal', 'standing eye-level spawn must be clear near d=1.0',
+        'ground pig 0.9 high must be hit once in sweep')) {
+    if ($geometryTest -notlike "*$token*") {
+        $failures.Add("KatanaGhostWaveGeometryTest missing new-mapping assertion: $token")
+    }
+}
+if ($geometry -notmatch '月牙平面由局部 \+X 与局部 \+Y 张成，始终包含飞行轴') {
+    $failures.Add('KatanaGhostWaveGeometry must document that the crescent plane contains the flight axis')
+}
+if ($geometry -notmatch 'rolledRx 为法线（局部 \+Z），rolledFx 为平面内竖直轴（局部 \+X）') {
+    $failures.Add('KatanaGhostWaveGeometry must map local +Z to plane normal and local +X to vertical in-plane axis')
 }
 
 if ($failures.Count -gt 0) {

@@ -35,10 +35,18 @@ public final class HeavyAxeFallLogicTest {
                 "real fall height plus bonus and multiplier stacks");
         requireTrue(HeavyAxeFallLogic.fallDamage(10.0F, 1.5F) > 6,
                 "short-fall boosted damage exceeds a typical axe hit so it cannot be absorbed entirely by i-frames");
-        requireTrue(HeavyAxeFallLogic.shouldApplyDirectDamage(true),
-                "fall-immune creatures need the landing fallback");
-        requireFalse(HeavyAxeFallLogic.shouldApplyDirectDamage(false),
-                "normal creatures keep the vanilla LivingFallEvent path");
+        requireNear(0.0F, HeavyAxeFallLogic.multipliedMultiplier(0.0F, 1.5D),
+                "zero event multiplier such as a slime block stays zero and is not bypassed");
+        requireNear(0.0F, HeavyAxeFallLogic.multipliedMultiplier(1.0F, 0.0D),
+                "zero config multiplier disables fall damage instead of forcing it");
+        requireNear(0.3F, HeavyAxeFallLogic.multipliedMultiplier(0.2F, 1.5D),
+                "soft landing blocks keep their reduced multiplier");
+        requireEquals(0, HeavyAxeFallLogic.fallDamage(10.5F, 0.0F),
+                "a zeroed multiplier deals no damage");
+        requireEquals(12, HeavyAxeFallLogic.fallDamage(
+                        HeavyAxeFallLogic.boostedDistance(0.5F, 10.0D),
+                        HeavyAxeFallLogic.multipliedMultiplier(1.0F, 1.5D)),
+                "short launched fall reaches vanilla fall damage calculation with boosted distance and multiplier");
     }
 
     private static void require(boolean value, String message) {
@@ -49,12 +57,6 @@ public final class HeavyAxeFallLogicTest {
 
     private static void requireTrue(boolean value, String message) {
         require(value, message);
-    }
-
-    private static void requireFalse(boolean value, String message) {
-        if (value) {
-            throw new AssertionError(message);
-        }
     }
 
     private static void requireEquals(int expected, int actual, String message) {

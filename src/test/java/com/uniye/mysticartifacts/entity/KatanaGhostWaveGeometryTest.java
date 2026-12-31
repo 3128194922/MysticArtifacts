@@ -27,6 +27,12 @@ public final class KatanaGhostWaveGeometryTest {
         testCrescentEdgeHitsWallAndCavityPasses();
         testNonFullBlockShapeBoxes();
         testRangeConfigurationHelper();
+        testVisualGeometryConstants();
+        testOrientationMapping();
+        testGroundTargetHitFromEyeLevel();
+        testStandingOnGroundSpawnClear();
+        testSpawnClearanceAgainstWallAndGround();
+        testSpawnClearanceUpDownAndSlopes();
         testTextureContourConsistency();
         System.out.println("PASS: Katana ghost wave geometry and sweep collision tests");
     }
@@ -59,30 +65,37 @@ public final class KatanaGhostWaveGeometryTest {
 
     private static void testTipsHit() {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
-        check(KatanaGhostWaveGeometry.containsLocalPoint(1.49F, 0.56F), "right tip should be solid");
-        check(KatanaGhostWaveGeometry.containsLocalPoint(-1.49F, 0.56F), "left tip should be solid");
-        float[] rightTip = worldPoint(o, 1.49F, 0.56F, 0.0F);
-        float[] leftTip = worldPoint(o, -1.49F, 0.56F, 0.0F);
-        check(rightTip[2] < -0.5F && leftTip[2] < -0.5F, "tips should trail behind flight direction");
-        float right = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(rightTip[0], rightTip[1], rightTip[2], 0.03, 0.05, 0.03));
-        float left = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(leftTip[0], leftTip[1], leftTip[2], 0.03, 0.05, 0.03));
-        check(finiteInUnit(right), "right tip should hit, got " + right);
-        check(finiteInUnit(left), "left tip should hit, got " + left);
+        check(KatanaGhostWaveGeometry.containsLocalPoint(1.49F, 0.56F), "upper tip should be solid");
+        check(KatanaGhostWaveGeometry.containsLocalPoint(-1.49F, 0.56F), "lower tip should be solid");
+        float[] upperTip = worldPoint(o, 1.49F, 0.56F, 0.0F);
+        float[] lowerTip = worldPoint(o, -1.49F, 0.56F, 0.0F);
+        check(upperTip[1] > 1.0F && lowerTip[1] < -1.0F, "tips should spread vertically along local +X");
+        check(upperTip[2] < -0.5F && lowerTip[2] < -0.5F, "tips should trail behind flight direction");
+        float upper = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                0, 0, 0, o, 0, 0, 1, box(upperTip[0], upperTip[1], upperTip[2], 0.03, 0.05, 0.03));
+        float lower = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                0, 0, 0, o, 0, 0, 1, box(lowerTip[0], lowerTip[1], lowerTip[2], 0.03, 0.05, 0.03));
+        check(finiteInUnit(upper), "upper tip should hit, got " + upper);
+        check(finiteInUnit(lower), "lower tip should hit, got " + lower);
     }
 
     private static void testOutsideMisses() {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
-        float farSide = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(2.40, 0.0, 0.45, 0.10, 0.10, 0.05));
-        float abovePlane = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(0.0, 0.40, 0.45, 0.20, 0.05, 0.05));
+        // 局部 +Z 是平面法线（水平侧向 world X），超出碰撞厚度 ±0.16 不命中
+        float outsideThickness = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                0, 0, 0, o, 0, 0, 1, box(0.45, 0.0, 0.45, 0.05, 0.10, 0.05));
+        // 局部 +X 是竖直轴，超出月牙竖直范围 ±1.6 不命中
+        float outsideVertical = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                0, 0, 0, o, 0, 0, 1, box(0.0, 2.00, 0.45, 0.10, 0.10, 0.05));
         float behindWings = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
                 0, 0, 0, o, 0, 0, 1, box(0.0, 0.0, -1.0, 0.20, 0.10, 0.05));
-        check(!Float.isFinite(farSide), "outside right of crescent must not hit, got " + farSide);
-        check(!Float.isFinite(abovePlane), "outside crescent thickness plane must not hit, got " + abovePlane);
+        check(!Float.isFinite(outsideThickness), "outside lateral thickness must not hit, got " + outsideThickness);
+        check(!Float.isFinite(outsideVertical), "outside vertical span must not hit, got " + outsideVertical);
         check(!Float.isFinite(behindWings), "behind the wings must not hit, got " + behindWings);
+        // 旧映射中位于“平面上方”的点，在新映射中落在竖直月牙刃身内
+        float verticalInside = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                0, 0, 0, o, 0, 0, 1, box(0.0, 0.40, 0.45, 0.05, 0.05, 0.05));
+        check(verticalInside == 0.0F, "point above old plane must lie inside vertical crescent, got " + verticalInside);
     }
 
     private static void testRollChangesCollision() {
@@ -119,7 +132,9 @@ public final class KatanaGhostWaveGeometryTest {
         check(dot(wingLeft, fx, fy, fz) < -0.5F, "left wing must trail behind flight direction");
         float wingLengthSqr = wingRight[0] * wingRight[0] + wingRight[1] * wingRight[1]
                 + wingRight[2] * wingRight[2];
-        check(wingLengthSqr > 1.5F * 1.5F, "wings must spread laterally");
+        check(wingLengthSqr > 1.5F * 1.5F, "wings must span the vertical in-plane axis");
+        checkNear(0.0F, dot3(o.fx, o.fy, o.fz, fx, fy, fz), EPS,
+                "placed plane normal must stay perpendicular to flight direction");
     }
 
     private static void testVerticalAndNearVerticalNoNaN() {
@@ -180,9 +195,9 @@ public final class KatanaGhostWaveGeometryTest {
 
     private static void testCrescentEdgeHitsWallAndCavityPasses() {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
-        // 月牙右尖边缘撞墙 -> 整道剑气消散
+        // 月牙上尖（局部 +X 竖直方向）撞墙 -> 整道剑气消散
         float edgeWallT = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 4, box(1.48, 0.0, 2.1, 0.03, 0.03, 0.1));
+                0, 0, 0, o, 0, 0, 4, box(0.0, 1.45, 2.1, 0.50, 0.35, 0.10));
         check(finiteInUnit(edgeWallT), "crescent tip edge should hit wall, got " + edgeWallT);
         // 位于凹腔开口侧（月牙后方）的窄柱 -> 允许穿过
         float cavityPillarT = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
@@ -194,24 +209,24 @@ public final class KatanaGhostWaveGeometryTest {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
         // 模拟台阶/薄板：只占下半格高度，仍与月牙刃身相交
         List<KatanaGhostWaveGeometry.Bounds> slabBoxes = new ArrayList<>();
-        slabBoxes.add(box(0.0, 0.0, 2.1, 1.0, 0.05, 0.1));
+        slabBoxes.add(box(0.0, 0.05, 2.1, 1.0, 0.05, 0.1));
         float slabT = KatanaGhostWaveGeometry.sweepSegmentsVsBoxes(
                 0, 0, 0, o, 0, 0, 4, slabBoxes);
         check(finiteInUnit(slabT), "slab bottom shape should hit crescent blade, got " + slabT);
 
-        // 模拟栅栏组合形状：细柱位于尖端命中，另一根位于横向范围外不命中
+        // 模拟栅栏组合形状：细柱位于上尖端命中，另一根位于竖直范围外不命中
         List<KatanaGhostWaveGeometry.Bounds> fenceBoxes = new ArrayList<>();
-        fenceBoxes.add(box(1.48, 0.0, 2.1, 0.03, 0.05, 0.1));
-        fenceBoxes.add(box(-2.0, 0.0, 2.1, 0.05, 0.10, 1.0));
+        fenceBoxes.add(box(0.0, 1.48, 2.1, 0.05, 0.03, 0.1));
+        fenceBoxes.add(box(0.0, -2.5, 2.1, 0.05, 0.10, 1.0));
         float fenceT = KatanaGhostWaveGeometry.sweepSegmentsVsBoxes(
                 0, 0, 0, o, 0, 0, 4, fenceBoxes);
         check(finiteInUnit(fenceT), "thin fence post at tip should hit, got " + fenceT);
 
         List<KatanaGhostWaveGeometry.Bounds> outsideOnly = new ArrayList<>();
-        outsideOnly.add(box(-2.0, 0.0, 2.1, 0.05, 0.10, 1.0));
+        outsideOnly.add(box(0.0, -2.5, 2.1, 0.05, 0.10, 1.0));
         float gapT = KatanaGhostWaveGeometry.sweepSegmentsVsBoxes(
                 0, 0, 0, o, 0, 0, 4, outsideOnly);
-        check(!Float.isFinite(gapT), "thin obstacle outside lateral extent must not hit, got " + gapT);
+        check(!Float.isFinite(gapT), "thin obstacle outside vertical extent must not hit, got " + gapT);
     }
 
     private static void testRangeConfigurationHelper() {
@@ -248,6 +263,162 @@ public final class KatanaGhostWaveGeometryTest {
                 "fixed wave dimensions");
     }
 
+    private static void testVisualGeometryConstants() {
+        check(KatanaGhostWaveGeometry.VISUAL_THICKNESS == 0.0F, "visual thickness must be zero");
+        check(KatanaGhostWaveGeometry.VISUAL_EDGE_HALF_WIDTH > 0.0F
+                        && KatanaGhostWaveGeometry.VISUAL_EDGE_HALF_WIDTH <= 0.02F,
+                "edge visibility compensation must be extremely thin");
+        check(KatanaGhostWaveGeometry.THICKNESS == 0.32F,
+                "collision thickness stays separate from the visual plane");
+    }
+
+    private static void testOrientationMapping() {
+        KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
+        checkNear(0.0F, o.rx, EPS, "horizontal +X x");
+        checkNear(1.0F, o.ry, EPS, "horizontal +X maps to world up");
+        checkNear(0.0F, o.rz, EPS, "horizontal +X z");
+        checkNear(0.0F, o.ux, EPS, "horizontal +Y x");
+        checkNear(0.0F, o.uy, EPS, "horizontal +Y y");
+        checkNear(-1.0F, o.uz, EPS, "horizontal +Y maps opposite flight");
+        checkNear(1.0F, o.fx, EPS, "horizontal +Z maps to lateral normal");
+        checkNear(0.0F, o.fy, EPS, "horizontal normal stays horizontal");
+        checkNear(0.0F, o.fz, EPS, "horizontal normal stays horizontal");
+        checkNear(0.0F, dot3(o.rx, o.ry, o.rz, 0, 0, 1), EPS, "in-plane +X perpendicular to flight");
+        checkNear(0.0F, dot3(o.fx, o.fy, o.fz, 0, 0, 1), EPS, "normal perpendicular to flight");
+        KatanaGhostWaveGeometry.Bounds extent = KatanaGhostWaveGeometry.bounds(0, 0, 0, o);
+        checkNear(KatanaGhostWaveGeometry.THICKNESS, (float) (extent.maxX() - extent.minX()), 0.01F,
+                "collision thickness lies along lateral normal");
+        checkNear(KatanaGhostWaveGeometry.WIDTH, (float) (extent.maxY() - extent.minY()), 0.2F,
+                "crescent width spans vertically");
+        checkNear(KatanaGhostWaveGeometry.HEIGHT, (float) (extent.maxZ() - extent.minZ()), 0.2F,
+                "crescent height spans along flight axis");
+        float sin35 = (float) Math.sin(Math.toRadians(35.0));
+        float cos35 = (float) Math.cos(Math.toRadians(35.0));
+        for (float roll : new float[]{35.0F, -35.0F}) {
+            KatanaGhostWaveGeometry.Orientation rolled = orientation(0, 0, 1, roll);
+            float sign = roll > 0 ? -1.0F : 1.0F;
+            checkNear(sign * sin35, rolled.rx, 1.0E-3F, "rolled +X leans sideways");
+            checkNear(cos35, rolled.ry, 1.0E-3F, "rolled +X keeps vertical component");
+            checkNear(cos35, rolled.fx, 1.0E-3F, "rolled normal keeps lateral projection");
+            checkNear(roll > 0 ? sin35 : -sin35, rolled.fy, 1.0E-3F, "rolled normal tilts vertically");
+            checkNear(0.0F, dot3(rolled.fx, rolled.fy, rolled.fz, 0, 0, 1), 1.0E-3F, "rolled normal perpendicular to flight");
+            checkNear(0.0F, dot3(rolled.rx, rolled.ry, rolled.rz, 0, 0, 1), 1.0E-3F, "rolled +X perpendicular to flight");
+            checkNear(0.0F, dot3(rolled.fx, rolled.fy, rolled.fz, rolled.rx, rolled.ry, rolled.rz), 1.0E-3F,
+                    "rolled axes stay orthogonal");
+            checkNear(-1.0F, dot3(rolled.ux, rolled.uy, rolled.uz, 0, 0, 1), 1.0E-3F, "rolled +Y stays -flight");
+        }
+    }
+
+    private static void testGroundTargetHitFromEyeLevel() {
+        KatanaGhostWaveGeometry.Bounds ground = new KatanaGhostWaveGeometry.Bounds(-10, 149, -10, 10, 150, 10);
+        KatanaGhostWaveGeometry.Bounds pig = new KatanaGhostWaveGeometry.Bounds(0.05, 150.0, 3.0, 0.95, 150.9, 3.9);
+        List<KatanaGhostWaveGeometry.Bounds> boxes = List.of(ground);
+        for (float roll : new float[]{0.0F, 35.0F, -35.0F}) {
+            KatanaGhostWaveGeometry.Orientation o = orientation(0.0F, 0.0F, 1.0F, roll);
+            double clear = KatanaGhostWaveGeometry.findClearSpawnDistance(
+                    0.5D, 151.62D, 0.5D, o, 0.0D, 0.0D, 1.0D, 1.0D, 0.0D, 0.1D, boxes);
+            check(Double.isFinite(clear) && clear >= 0.9D,
+                    "standing eye-level spawn must be clear near d=1.0, roll=" + roll + " got " + clear);
+            double sx = 0.5D;
+            double sy = 151.62D;
+            double sz = 0.5D + clear;
+            check(!KatanaGhostWaveGeometry.overlapsBoxes(sx, sy, sz, o, boxes),
+                    "spawn shape must not intersect ground, roll=" + roll);
+            float hit = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                    sx, sy, sz, o, 0.0D, 0.0D, 2.5D, pig);
+            check(finiteInUnit(hit) && hit > 0.0F && hit < 1.0F,
+                    "ground pig 0.9 high must be hit once in sweep, roll=" + roll + " got " + hit);
+            float backward = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                    sx, sy, sz, o, 0.0D, 0.0D, -2.5D, pig);
+            check(!Float.isFinite(backward),
+                    "pig behind spawn must not be hit, roll=" + roll + " got " + backward);
+        }
+    }
+
+    private static void testStandingOnGroundSpawnClear() {
+        KatanaGhostWaveGeometry.Bounds ground = new KatanaGhostWaveGeometry.Bounds(
+                -16, -1, -16, 16, 0, 32);
+        float[] pitches = {0.0F, -10.0F, -20.0F, -30.0F, -45.0F};
+        float[] rolls = {0.0F, 20.0F, -20.0F, 35.0F, -35.0F};
+        for (float pitchDeg : pitches) {
+            double pitchRad = Math.toRadians(pitchDeg);
+            double ly = Math.sin(pitchRad);
+            double lz = Math.cos(pitchRad);
+            for (float roll : rolls) {
+                KatanaGhostWaveGeometry.Orientation o = orientation(0.0F, (float) ly, (float) lz, roll);
+                List<KatanaGhostWaveGeometry.Bounds> boxes = List.of(ground);
+                double clear = KatanaGhostWaveGeometry.findClearSpawnDistance(
+                        0.0D, 1.62D, 0.0D, o, 0.0D, ly, lz, 1.0D, 0.0D, 0.1D, boxes);
+                if (Double.isFinite(clear)) {
+                    double cx = ly * clear;
+                    double cy = 1.62D + ly * clear;
+                    double cz = lz * clear;
+                    check(clear >= 0.0D && clear <= 1.0D,
+                            "resolved spawn distance must stay in [0,1], got " + clear);
+                    check(!KatanaGhostWaveGeometry.overlapsBoxes(cx, cy, cz, o, boxes),
+                            "resolved spawn must not embed in flat ground, pitch=" + pitchDeg + " roll=" + roll);
+                    float hit = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                            cx, cy, cz, o, 0.0D, ly * 2.5D, lz * 2.5D, ground);
+                    check(!(hit <= 0.0F),
+                            "resolved standing launch must not overlap ground at t=0, hit=" + hit);
+                    if (pitchDeg == 0.0F) {
+                        check(clear >= 0.9D, "horizontal standing spawn should stay near d=1, got " + clear);
+                    }
+                } else {
+                    check(KatanaGhostWaveGeometry.overlapsBoxes(0.0D, 1.62D, 0.0D, o, boxes),
+                            "NaN clear distance must mean eye position overlaps ground, pitch="
+                                    + pitchDeg + " roll=" + roll);
+                }
+            }
+        }
+    }
+    private static void testSpawnClearanceAgainstWallAndGround() {
+        KatanaGhostWaveGeometry.Bounds ground = new KatanaGhostWaveGeometry.Bounds(-16, -1, -16, 16, 0, 32);
+        KatanaGhostWaveGeometry.Bounds wall = new KatanaGhostWaveGeometry.Bounds(-8, 0, 1.5, 8, 4, 2.5);
+        KatanaGhostWaveGeometry.Orientation o = orientation(0.0F, 0.0F, 1.0F, 0.0F);
+        List<KatanaGhostWaveGeometry.Bounds> boxes = List.of(ground, wall);
+        double clear = KatanaGhostWaveGeometry.findClearSpawnDistance(
+                0.0D, 1.62D, 0.0D, o, 0.0D, 0.0D, 1.0D, 1.0D, 0.0D, 0.1D, boxes);
+        check(Double.isFinite(clear) && clear > 0.0D && clear < 1.0D,
+                "wall ahead should pull the spawn back, got " + clear);
+        check(!KatanaGhostWaveGeometry.overlapsBoxes(0.0D, 1.62D, clear, o, boxes),
+                "resolved spawn must not embed in wall or ground");
+        float[] apex = worldPoint(o, 0.0F, KatanaGhostWaveGeometry.outerY(12), 0.0F);
+        check(clear + apex[2] <= 1.5D + 1.0E-3D,
+                "resolved spawn must keep convex apex before wall face, apexZ=" + (clear + apex[2]));
+        KatanaGhostWaveGeometry.Bounds closeWall = new KatanaGhostWaveGeometry.Bounds(-8, 0, 0.4, 8, 4, 1.4);
+        double close = KatanaGhostWaveGeometry.findClearSpawnDistance(
+                0.0D, 1.62D, 0.0D, o, 0.0D, 0.0D, 1.0D, 1.0D, 0.0D, 0.1D,
+                List.of(ground, closeWall));
+        check(Double.isNaN(close), "blocked spawn should return NaN instead of piercing wall, got " + close);
+        float overlapT = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                0.0D, 1.62D, 0.35D, o, 0.0D, 0.0D, 2.5D, closeWall);
+        check(overlapT <= 0.0F, "fallback spawn overlapping wall must be detected at t=0, got " + overlapT);
+    }
+    private static void testSpawnClearanceUpDownAndSlopes() {
+        KatanaGhostWaveGeometry.Bounds ground = new KatanaGhostWaveGeometry.Bounds(-16, -1, -16, 16, 0, 32);
+        KatanaGhostWaveGeometry.Orientation down = orientation(0.0F, -1.0F, 0.0F, 30.0F);
+        double downClear = KatanaGhostWaveGeometry.findClearSpawnDistance(
+                0.0D, 1.62D, 0.0D, down, 0.0D, -1.0D, 0.0D, 1.0D, 0.0D, 0.1D, List.of(ground));
+        check(Double.isFinite(downClear) && downClear < 1.0D,
+                "downward aim should pull spawn back above ground, got " + downClear);
+        check(!KatanaGhostWaveGeometry.overlapsBoxes(0.0D, 1.62D - downClear, 0.0D, down, List.of(ground)),
+                "downward resolved spawn must be clear of ground");
+        KatanaGhostWaveGeometry.Orientation up = orientation(0.0F, 1.0F, 0.0F, -30.0F);
+        double upClear = KatanaGhostWaveGeometry.findClearSpawnDistance(
+                0.0D, 1.62D, 0.0D, up, 0.0D, 1.0D, 0.0D, 1.0D, 0.0D, 0.1D, List.of(ground));
+        check(Double.isFinite(upClear) && upClear > 0.0D, "upward launch should resolve finite spawn, got " + upClear);
+        check(!KatanaGhostWaveGeometry.overlapsBoxes(0.0D, 1.62D + upClear, 0.0D, up, List.of(ground)),
+                "upward resolved spawn must stay clear");
+        KatanaGhostWaveGeometry.Bounds ceiling = new KatanaGhostWaveGeometry.Bounds(-16, 2.5, -16, 16, 3.5, 16);
+        double ceilingClear = KatanaGhostWaveGeometry.findClearSpawnDistance(
+                0.0D, 1.62D, 0.0D, up, 0.0D, 1.0D, 0.0D, 1.0D, 0.0D, 0.1D, List.of(ground, ceiling));
+        check(Double.isFinite(ceilingClear) && ceilingClear < 0.3D,
+                "ceiling should pull upward spawn down, got " + ceilingClear);
+        check(!KatanaGhostWaveGeometry.overlapsBoxes(0.0D, 1.62D + ceilingClear, 0.0D, up,
+                        List.of(ground, ceiling)),
+                "ceiling resolved spawn must be clear");
+    }
     // ---- helpers ----
 
     private static KatanaGhostWaveGeometry.Orientation orientation(float fx, float fy, float fz, float roll) {
