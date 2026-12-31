@@ -17,8 +17,14 @@ $ghostRendererText = Get-Content -Raw $ghostRendererPath
 if ($configText -notmatch 'KatanaGhostSlashRange') {
     throw 'Katana ghost slash range is not configurable'
 }
-if ($configText -notmatch 'defineInRange\("KatanaGhostSlashRange",\s*12\.0') {
-    throw 'Katana ghost slash range default is not 12 blocks'
+if ($configText -notmatch 'defineInRange\("KatanaGhostSlashRange",\s*7\.0,\s*5\.0,\s*7\.0\)') {
+    throw 'Katana ghost slash range default/max must be 7.0 with min 5.0'
+}
+$geometryPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/entity/KatanaGhostWaveGeometry.java'
+$geometryText = Get-Content -Raw $geometryPath
+if ($geometryText -notmatch 'DEFAULT_RANGE\s*=\s*7\.0D' -or $geometryText -notmatch 'MAX_RANGE\s*=\s*7\.0D' -or
+    $geometryText -notmatch 'Math\.min\(configuredRange,\s*MAX_RANGE\)') {
+    throw 'Legacy katana range values must be clamped to 7 blocks'
 }
 if ($entityText -match 'GHOST_RANGE\s*=\s*5\.0D') {
     throw 'Katana slash still uses the old five-block hardcoded range'

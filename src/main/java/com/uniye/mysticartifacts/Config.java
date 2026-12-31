@@ -68,8 +68,8 @@ public class Config
             .comment("Katana Ghost mode auto perfect-parry uses per activation. 0 disables auto parry.")
             .defineInRange("KatanaGhostAutoParryMax", 3, 0, 100);
     private static final ForgeConfigSpec.ConfigValue<Double> KATANA_GHOST_SLASH_RANGE = BUILDER
-            .comment("Katana Ghost mode sword qi range in blocks. Default 12.")
-            .defineInRange("KatanaGhostSlashRange", 12.0, 5.0, 64.0);
+            .comment("Katana Ghost mode sword qi range in blocks. Default 7.0, maximum 7.0.")
+            .defineInRange("KatanaGhostSlashRange", 7.0, 5.0, 7.0);
     private static final ForgeConfigSpec.ConfigValue<Double> KATANA_IMPERFECT_PARRY_REDUCTION = BUILDER
             .comment("Katana imperfect parry damage reduction (0.0~1.0). Default 0.5 = take 50% damage while blocking outside the perfect window.")
             .defineInRange("KatanaImperfectParryReduction", 0.5, 0.0, 1.0);
@@ -230,13 +230,13 @@ public class Config
             .comment("Heavy Axe: vertical launch speed. Default 0.9.")
             .defineInRange("HeavyAxeLaunchVertical", 0.9, 0.0, 10.0);
     private static final ForgeConfigSpec.IntValue HEAVY_AXE_FALL_AMP_DURATION = BUILDER
-            .comment("Heavy Axe: ticks after a hit during which the target's fall damage is amplified. Default 100 = 5s.")
+            .comment("Heavy Axe: ticks after a hit during which the target's impact damage is armed. Default 100 = 5s.")
             .defineInRange("HeavyAxeFallAmpDurationTicks", 100, 1, 1200);
     private static final ForgeConfigSpec.ConfigValue<Double> HEAVY_AXE_FALL_DAMAGE_MULTIPLIER = BUILDER
-            .comment("Heavy Axe: fall damage multiplier applied to a launched target. Default 1.5.")
+            .comment("Heavy Axe: impact damage multiplier applied to a launched target. Default 1.5.")
             .defineInRange("HeavyAxeFallDamageMultiplier", 1.5, 1.0, 100.0);
     private static final ForgeConfigSpec.ConfigValue<Double> HEAVY_AXE_FALL_DISTANCE_BONUS = BUILDER
-            .comment("Heavy Axe: fixed extra fall distance added to the struck target's next fall. Default 10.0 blocks.")
+            .comment("Heavy Axe: fixed extra equivalent fall distance added to the struck target's next landing impact. Default 10.0 blocks.")
             .defineInRange("HeavyAxeFallDistanceBonus", 10.0, 0.0, 1000.0);
 
     public static final ForgeConfigSpec SPEC = BUILDER.build();

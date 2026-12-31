@@ -47,6 +47,24 @@ public final class HeavyAxeFallLogicTest {
                         HeavyAxeFallLogic.boostedDistance(0.5F, 10.0D),
                         HeavyAxeFallLogic.multipliedMultiplier(1.0F, 1.5D)),
                 "short launched fall reaches vanilla fall damage calculation with boosted distance and multiplier");
+
+        // ---- generic() 完全无效时才允许直接扣血兜底 ----
+        requireTrue(HeavyAxeFallLogic.needsHealthFallback(20.0F, 20.0F, 0.0F, 0.0F, false),
+                "unchanged health and absorption triggers the direct health fallback");
+        requireTrue(!HeavyAxeFallLogic.needsHealthFallback(20.0F, 8.0F, 0.0F, 0.0F, false),
+                "damage already applied by generic hurt must not be deducted again");
+        requireTrue(!HeavyAxeFallLogic.needsHealthFallback(20.0F, 20.0F, 4.0F, 0.0F, false),
+                "damage absorbed by absorption hearts counts as applied");
+        requireTrue(!HeavyAxeFallLogic.needsHealthFallback(20.0F, 20.0F, 0.0F, 0.0F, true),
+                "another mod cancelling the damage event must not be bypassed");
+        requireTrue(!HeavyAxeFallLogic.needsHealthFallback(Float.NaN, 20.0F, 0.0F, 0.0F, false),
+                "invalid health values never trigger the fallback");
+        requireNear(9988.0F, HeavyAxeFallLogic.fallbackHealth(10000.0F, 12),
+                "fallback deducts exactly the computed damage");
+        requireNear(0.0F, HeavyAxeFallLogic.fallbackHealth(5.0F, 12),
+                "fallback clamps health at zero so the normal death flow runs");
+        requireNear(5.0F, HeavyAxeFallLogic.fallbackHealth(5.0F, 0),
+                "zero damage fallback leaves health untouched");
     }
 
     private static void require(boolean value, String message) {

@@ -166,13 +166,30 @@ if ($entityText -notmatch 'addAdditionalSaveData' -or $entityText -notmatch 'rea
     throw 'Planted pose is not persisted to NBT'
 }
 if ($eventText -notmatch 'AttackEntityEvent' -or $eventText -notmatch 'ServerPlayer') { throw 'Flag spear server attack event missing' }
+foreach ($token in @('performChargedSwing', 'requestEmptySwing', 'getAttackStrengthScale', 'resetAttackStrengthTicker', 'setCharge\(stack, updatedCharge\)')) {
+    if ($eventText -notmatch $token) { throw "Charged swing unified entry missing: $token" }
+}
+$swingPacketText = Read-Main 'java/com/uniye/mysticartifacts/network/FlagSpearSwingPacket.java'
+$flagClientHandlerText = Read-Main 'java/com/uniye/mysticartifacts/client/event/FlagSpearClientHandler.java'
+if ($swingPacketText -notmatch 'FlagSpearEvents\.requestEmptySwing\(player\)') { throw 'Empty swing packet must delegate validation to the server event entry' }
+if ($swingPacketText -match 'damage|range|charge|target|Vec3|ItemStack') { throw 'Empty swing packet must not trust client-supplied damage/range/charge/targets' }
+if ($networkText -notmatch 'FlagSpearSwingPacket\.class') { throw 'Empty swing request packet is not registered' }
+if ($flagClientHandlerText -notmatch 'LeftClickEmpty' -or $flagClientHandlerText -notmatch 'LeftClickBlock' -or $flagClientHandlerText -notmatch 'Action\.START') {
+    throw 'Client handler must request swings on air and block clicks only at click start'
+}
+if ($flagClientHandlerText -notmatch 'FlagSpearItem\.getCharge\(stack\) <= 0') {
+    throw 'Client handler must only send requests when the spear is charged'
+}
+if ($flagClientHandlerText -match 'getAttackStrengthScale') {
+    throw 'Client handler must not gate on local attack strength (vanilla resets it before LeftClickEmpty)'
+}
 if ($eventText -notmatch 'getMainHandItem\(\)' -or $eventText -notmatch 'stack\.is\(ModItems\.FLAG_SPEAR\.get\(\)\)') { throw 'Event does not check main hand item' }
 if ($eventText -notmatch 'Config\.FlagSpearBurstRange\s*\*\s*CHARGE_RANGE_MULTIPLIER' -or $eventText -notmatch 'getBoundingBox\(\)\.inflate\(range\)') {
     throw 'Charged attack does not use configured AABB range'
 }
 if ($eventText -match 'distanceToSqr\s*\(') { throw 'Charged attack still filters by spherical distance' }
 if ($eventText -notmatch 'candidate\s*!=\s*primaryTarget') { throw 'Charged attack does not exclude the primary target' }
-if ($eventText -notmatch 'ModDamageTypes\.getSource\(player\.level\(\),\s*ModDamageTypes\.SPEAR,\s*player,\s*player\)') { throw 'Wrong spear damage source' }
+if ($eventText -notmatch 'ModDamageTypes\.getSource\(serverLevel,\s*ModDamageTypes\.SPEAR,\s*player,\s*player\)') { throw 'Wrong spear damage source' }
 if ($eventText -notmatch 'FlagSpearTrailPacket\.send') { throw 'Charged attack does not broadcast swing event' }
 if ($eventText -notmatch 'nextComboStage' -or $eventText -notmatch 'COMBO_RESET_TICKS') { throw 'Charged attack combo reset missing' }
 if ($eventText -notmatch 'int updatedCharge = charge - 1' -or $eventText -notmatch 'setCharge\(stack,\s*updatedCharge\)') { throw 'Charged attack must consume exactly one charge' }

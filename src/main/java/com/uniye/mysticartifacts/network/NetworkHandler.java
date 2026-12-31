@@ -130,5 +130,12 @@ public class NetworkHandler {
                 FlagSpearChargeSyncPacket::handle,
                 java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT)
         );
+
+        INSTANCE.registerMessage(id++, FlagSpearSwingPacket.class,
+                FlagSpearSwingPacket::encode,
+                FlagSpearSwingPacket::decode,
+                FlagSpearSwingPacket::handle,
+                java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER)
+        );
     }
 }
