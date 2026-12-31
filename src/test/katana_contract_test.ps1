@@ -75,8 +75,9 @@ if ($circleText -notmatch 'getRotationOffset' -or $circleText -notmatch 'getRota
     $circleText -notmatch 'getBaseSize') {
     $failures.Add('Katana circle entity lacks SlashBlade-compatible render state')
 }
-if ($rendererText -notmatch 'baseAlpha' -or $rendererText -notmatch 'renderHalfMoonLayer') {
-    $failures.Add('Katana slash renderer does not render the four-layer half-moon animation')
+if ($rendererText -notmatch 'baseAlpha' -or $rendererText -notmatch 'renderBloodArcLayer' -or
+    $rendererText -notmatch 'KatanaGhostWaveRenderer\.render') {
+    $failures.Add('Katana slash renderer must keep the dash arc and delegate ghost slash to the ghost wave renderer')
 }
 if ($circleRendererText -notmatch 'float alpha\s*=\s*opening \* closing \* pulse' -or $circleRendererText -notmatch 'renderHalfMoonLayer') {
     $failures.Add('Katana circle renderer does not render its pulsing half-moon core')

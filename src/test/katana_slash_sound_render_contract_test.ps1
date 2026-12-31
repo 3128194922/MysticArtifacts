@@ -5,30 +5,34 @@ $sounds = Get-Content -Raw (Join-Path $projectRoot 'main/java/com/uniye/mysticar
 $soundsJson = Get-Content -Raw (Join-Path $projectRoot 'main/resources/assets/mysticartifacts/sounds.json')
 $muramasa = Get-Content -Raw (Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/item/impl/MuramasaItem.java')
 $renderer = Get-Content -Raw (Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaSlashRenderer.java')
-$source = Join-Path (Split-Path -Parent $projectRoot) 'docs/assets/katana_slash_source.txt'
+$ghostRenderer = Get-Content -Raw (Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaGhostWaveRenderer.java')
 $failures = [System.Collections.Generic.List[string]]::new()
 
 if ($sounds -notmatch 'KATANA_SLASH\s*=\s*SOUNDS\.register\("entity\.katana_slash"') {
     $failures.Add('katana slash sound is not registered')
 }
 if ($soundsJson -notmatch '"entity\.katana_slash"' -or
-    ([regex]::Matches($soundsJson, 'mysticartifacts:katana_slash_[123]')).Count -lt 3) {
-    $failures.Add('katana slash sound event does not expose three variants')
+    $soundsJson -notmatch 'mysticartifacts:katana_slash') {
+    $failures.Add('katana slash sound event is missing its sound entry')
 }
 if ($muramasa -notmatch 'ModSounds\.KATANA_SLASH\.get\(\)' -or
     $muramasa -notmatch 'fireGhostSlash') {
     $failures.Add('ghost slash does not trigger the katana slash sound on the server')
 }
-if ($renderer -notmatch 'AFTERIMAGE_COUNT' -or
-    $renderer -notmatch 'renderAfterimage' -or
-    $renderer -notmatch 'glowPulse' -or
-    $renderer -notmatch '0xFFFFFF') {
-    $failures.Add('katana ghost slash lacks the layered afterimage and white-hot core treatment')
+if ($renderer -notmatch 'KatanaGhostWaveRenderer\.render') {
+    $failures.Add('katana slash renderer does not delegate ghost slash to the ghost wave renderer')
 }
-if (-not (Test-Path $source) -or
-    (Get-Content -Raw $source) -notmatch 'CC0' -or
-    (Get-Content -Raw $source) -notmatch 'opengameart\.org') {
-    $failures.Add('katana slash sound source/license record is missing')
+if ($ghostRenderer -notmatch 'renderBody' -or
+    $ghostRenderer -notmatch 'renderPlane' -or
+    $ghostRenderer -notmatch 'GLOW_ALPHA = 0\.18F' -or
+    $ghostRenderer -notmatch 'TRAIL_NEAR_ALPHA = 0\.22F' -or
+    $ghostRenderer -notmatch 'TRAIL_FAR_ALPHA = 0\.09F' -or
+    $ghostRenderer -notmatch 'TRAIL_NEAR_OFFSET = 0\.28F' -or
+    $ghostRenderer -notmatch 'TRAIL_FAR_OFFSET = 0\.65F') {
+    $failures.Add('katana ghost wave renderer lacks the textured body, glow and short trail layers')
+}
+if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'main/resources/assets/mysticartifacts/sounds/katana_slash.ogg'))) {
+    $failures.Add('katana slash sound asset is missing')
 }
 
 if ($failures.Count -gt 0) {

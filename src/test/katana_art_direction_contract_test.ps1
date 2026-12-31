@@ -4,22 +4,32 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $meshPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaSlashMesh.java'
 $slashPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaSlashRenderer.java'
 $circlePath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaCircleSlashRenderer.java'
+$ghostRendererPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaGhostWaveRenderer.java'
+$ghostMeshPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaGhostWaveMesh.java'
 $texturePath = Join-Path $projectRoot 'main/resources/assets/mysticartifacts/textures/entity/katana_slash.png'
 $mesh = Get-Content -Raw $meshPath
 $slash = Get-Content -Raw $slashPath
 $circle = Get-Content -Raw $circlePath
+$ghostRenderer = Get-Content -Raw $ghostRendererPath
+$ghostMesh = Get-Content -Raw $ghostMeshPath
 $failures = @()
 
 foreach ($check in @(
     @{ Text = $mesh; Name = 'blood arc mesh'; Tokens = @('renderBloodArcLayer', 'segmentAlpha', 'drawSide', 'OUTER_SPIKE') },
-    @{ Text = $slash; Name = 'straight slash renderer'; Tokens = @('STYLE_GHOST', 'renderBloodArcLayer', 'renderEchoArc', 'renderCoreArc') },
-    @{ Text = $circle; Name = 'circle slash renderer'; Tokens = @('renderCircleBloodArc', 'pulse', 'renderCoreRing') }
+    @{ Text = $slash; Name = 'slash renderer'; Tokens = @('STYLE_GHOST', 'KatanaGhostWaveRenderer.render', 'renderBloodArcLayer') },
+    @{ Text = $circle; Name = 'circle slash renderer'; Tokens = @('renderCircleBloodArc', 'pulse', 'renderCoreRing') },
+    @{ Text = $ghostRenderer; Name = 'ghost wave renderer'; Tokens = @('katana_ghost_wave.png', 'GLOW_SCALE', 'GLOW_ALPHA', 'TRAIL_NEAR_OFFSET', 'TRAIL_FAR_OFFSET', 'renderBody', 'renderPlane', 'debugGhostWave') },
+    @{ Text = $ghostMesh; Name = 'ghost wave mesh'; Tokens = @('BODY_VERTICES', 'renderBody', 'renderPlane', 'renderDebugLines') }
 )) {
     foreach ($token in $check.Tokens) {
         if ($check.Text -notlike "*$token*") {
             $failures += "$($check.Name) is missing visual token: $token"
         }
     }
+}
+
+if ($ghostRenderer -match '0xFF0000') {
+    $failures += 'ghost wave renderer must not tint the textured body with pure red 0xFF0000'
 }
 
 if (-not (Test-Path -LiteralPath $texturePath)) {

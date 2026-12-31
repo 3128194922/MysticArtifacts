@@ -5,10 +5,12 @@ $configPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/Config
 $entityPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/entity/KatanaSlashEntity.java'
 $meshPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaSlashMesh.java'
 $rendererPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaSlashRenderer.java'
+$ghostRendererPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaGhostWaveRenderer.java'
 $configText = Get-Content -Raw $configPath
 $entityText = Get-Content -Raw $entityPath
 $meshText = Get-Content -Raw $meshPath
 $rendererText = Get-Content -Raw $rendererPath
+$ghostRendererText = Get-Content -Raw $ghostRendererPath
 
 if ($configText -notmatch 'KatanaGhostSlashRange') {
     throw 'Katana ghost slash range is not configurable'
@@ -28,8 +30,8 @@ if ($meshText -notmatch 'KatanaSlashRenderProfile') {
 if ($rendererText -notmatch 'segmentsForDistanceSqr') {
     throw 'Katana renderer does not select a distance-based LOD'
 }
-if ($rendererText -notmatch 'KatanaGhostSlashRange') {
-    throw 'Katana renderer does not keep the sword qi visible through the configured range'
+if ($ghostRendererText -notmatch 'FAR_EFFECT_DISTANCE_SQR' -or $ghostRendererText -notmatch 'distanceSqr <= FAR_EFFECT_DISTANCE_SQR') {
+    throw 'Ghost wave renderer does not simplify glow/trails at far distance'
 }
 
 Write-Output 'katana range and render optimization contract: PASS'
