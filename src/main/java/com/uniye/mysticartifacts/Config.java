@@ -223,13 +223,6 @@ public class Config
             .comment("Maximum vibration markers sent to one Sculk Symbiote wearer per tick.")
             .defineInRange("SculkSymbioteMaxMarkersPerTick", 32, 1, 256);
 
-    private static final ForgeConfigSpec.IntValue FIENDISH_SODA_DURATION = BUILDER
-            .comment("Fiendish Soda: duration of the Fiendish effect in ticks. Default 300 = 15s.")
-            .defineInRange("FiendishSodaDurationTicks", 300, 1, 12000);
-    private static final ForgeConfigSpec.ConfigValue<Double> FIENDISH_DAMAGE_MULTIPLIER = BUILDER
-            .comment("Fiendish Soda: damage multiplier for the next hit while the Fiendish effect is active. Default 1.8.")
-            .defineInRange("FiendishDamageMultiplier", 1.8, 0.0, 100.0);
-
     private static final ForgeConfigSpec.ConfigValue<Double> HEAVY_AXE_LAUNCH_HORIZONTAL = BUILDER
             .comment("Heavy Axe: horizontal launch speed away from the attacker. Default 1.2.")
             .defineInRange("HeavyAxeLaunchHorizontal", 1.2, 0.0, 10.0);
@@ -317,8 +310,6 @@ public class Config
     public static int SwordSwarmMaxStored;
     public static int SwordSwarmRegenIntervalTicks;
 
-    public static int FiendishSodaDurationTicks = 300;
-    public static double FiendishDamageMultiplier = 1.8D;
     public static double HeavyAxeLaunchHorizontal = 1.2D;
     public static double HeavyAxeLaunchVertical = 0.9D;
     public static int HeavyAxeFallAmpDurationTicks = 100;
@@ -403,8 +394,6 @@ public class Config
         SwordSwarmMaxStored = SWORD_SWARM_MAX_STORED.get();
         SwordSwarmRegenIntervalTicks = SWORD_SWARM_REGEN_INTERVAL.get();
 
-        FiendishSodaDurationTicks = FIENDISH_SODA_DURATION.get();
-        FiendishDamageMultiplier = FIENDISH_DAMAGE_MULTIPLIER.get();
         HeavyAxeLaunchHorizontal = HEAVY_AXE_LAUNCH_HORIZONTAL.get();
         HeavyAxeLaunchVertical = HEAVY_AXE_LAUNCH_VERTICAL.get();
         HeavyAxeFallAmpDurationTicks = HEAVY_AXE_FALL_AMP_DURATION.get();
