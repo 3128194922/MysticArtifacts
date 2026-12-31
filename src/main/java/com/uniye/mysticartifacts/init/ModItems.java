@@ -111,6 +111,15 @@ public class ModItems {
     public static final RegistryObject<Item> ELDRITCH_PAN = ITEMS.register("eldritch_pan",
             () -> new EldritchPanItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC)));
 
+    public static final RegistryObject<Item> FIENDISH_SODA = ITEMS.register("fiendish_soda",
+            () -> new FiendishSodaItem(new Item.Properties().food(FiendishSodaItem.createFoodProperties())));
+
+    public static final RegistryObject<Item> HEAVY_AXE = ITEMS.register("heavy_axe",
+            () -> new HeavyAxeItem(Tiers.DIAMOND, 5.0F, -3.6F, new Item.Properties().rarity(Rarity.EPIC)));
+
+    public static final RegistryObject<Item> DREAM_CATCHER = ITEMS.register("dream_catcher",
+            () -> new DreamCatcherItem(new Item.Properties().stacksTo(1)));
+
     public static void register(IEventBus eventBus) {
         ITEMS.register(eventBus);
     }

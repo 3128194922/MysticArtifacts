@@ -1,0 +1,14 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "mysticartifacts:item/dream_catcher"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "mysticartifacts:full": 1
+      },
+      "model": "mysticartifacts:item/dream_catcher_full"
+    }
+  ]
+}

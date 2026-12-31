@@ -46,6 +46,9 @@ public class ModCreativeModTabs {
                         pOutput.accept(ModItems.TRAIL_SIGHT.get());
                         pOutput.accept(ModItems.LIGHTNING_BOTTLE.get());
                         pOutput.accept(ModItems.ELDRITCH_PAN.get());
+                        pOutput.accept(ModItems.FIENDISH_SODA.get());
+                        pOutput.accept(ModItems.HEAVY_AXE.get());
+                        pOutput.accept(ModItems.DREAM_CATCHER.get());
                     })
                     .build());
 

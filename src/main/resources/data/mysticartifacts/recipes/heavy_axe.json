@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "#": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "A": {
+      "item": "minecraft:lightning_rod"
+    }
+  },
+  "pattern": [
+    "A#",
+    " A",
+    " A"
+  ],
+  "result": {
+    "item": "mysticartifacts:heavy_axe"
+  }
+}

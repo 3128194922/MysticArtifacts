@@ -29,5 +29,13 @@
     "subtitle.mysticartifacts.mandel_open": "Mandel Brick opens",
     "item.mysticartifacts.void_quiver": "Void Quiver",
     "tooltip.mysticartifacts.void_quiver.fields": "Summons 4 void force fields orbiting you",
-    "tooltip.mysticartifacts.void_quiver.speed": "Your arrows gain %s%% speed after crossing a force field"
+    "tooltip.mysticartifacts.void_quiver.speed": "Your arrows gain %s%% speed after crossing a force field",
+    "item.mysticartifacts.fiendish_soda": "Fiendish Soda",
+    "tooltip.mysticartifacts.fiendish_soda.desc": "A weird soda-shaped jello. Your next hit within 15s deals extra damage.",
+    "effect.mysticartifacts.fiendish": "Fiendish",
+    "item.mysticartifacts.heavy_axe": "Heavy Axe",
+    "tooltip.mysticartifacts.heavy_axe.desc": "Launches struck foes upward and amplifies their fall damage.",
+    "item.mysticartifacts.dream_catcher": "Dreamcatcher",
+    "tooltip.mysticartifacts.dream_catcher.desc": "Right-click a block to catch it, right-click again to place it back.",
+    "tooltip.mysticartifacts.dream_catcher.captured": "Holding: %s"
 }

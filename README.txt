@@ -3,6 +3,10 @@
 物品补充：
 - 量子密钥 `mysticartifacts:quantum_key` / 曼德尔砖 `mysticartifacts:mandel_brick`
   从 KubeJS 复刻迁回，旧 `rainbow:*` 存档 ID 由 `MissingMappingsHandler` 自动迁移。
+- 小恶魔苏打 `mysticartifacts:fiendish_soda` / 重斧 `mysticartifacts:heavy_axe` /
+  捕梦网 `mysticartifacts:dream_catcher`：从 CreatureFeature 移植并独立实现；
+  捕梦网可搬运任意可破坏方块（含容器，保留 BlockState 与 BlockEntity NBT）。
+  贴图需按 `Docs/MysticArtifacts-CreatureFeaturePort.md` 的提示词生成后放入对应路径。
 
 参考MOD：
 武士刀弹反弹幕

@@ -7,6 +7,7 @@ import com.uniye.mysticartifacts.client.event.SurvivalJadeClientHandler;
 import com.uniye.mysticartifacts.client.render.*;
 import com.uniye.mysticartifacts.init.ModEntities;
 import com.uniye.mysticartifacts.init.ModItems;
+import com.uniye.mysticartifacts.item.impl.DreamCatcherItem;
 import com.uniye.mysticartifacts.item.impl.MuramasaItem;
 import com.uniye.mysticartifacts.item.impl.FlagSpearItem;
 import com.uniye.mysticartifacts.item.impl.WitchPotItem;
@@ -82,6 +83,11 @@ public final class ClientModEvents {
                 ModItems.WITCH_POT.get(),
                 new ResourceLocation(MODID, "has_potion"),
                 (stack, level, holder, seed) -> WitchPotItem.hasPotionData(stack) ? 1.0F : 0.0F
+        ));
+        event.enqueueWork(() -> ItemProperties.register(
+                ModItems.DREAM_CATCHER.get(),
+                new ResourceLocation(MODID, "full"),
+                (stack, level, holder, seed) -> DreamCatcherItem.hasCaptured(stack) ? 1.0F : 0.0F
         ));
         event.enqueueWork(() -> ItemProperties.register(
                 ModItems.SPEAR.get(),

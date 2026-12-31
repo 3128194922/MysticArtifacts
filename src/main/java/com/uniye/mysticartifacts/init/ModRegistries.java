@@ -8,6 +8,7 @@ public final class ModRegistries {
 
     public static void register(IEventBus eventBus) {
         ModItems.register(eventBus);
+        ModEffects.register(eventBus);
         ModEntities.register(eventBus);
         ModSounds.register(eventBus);
         ModCreativeModTabs.register(eventBus);
