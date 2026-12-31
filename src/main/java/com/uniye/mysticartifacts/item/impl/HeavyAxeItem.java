@@ -67,10 +67,9 @@ public class HeavyAxeItem extends AxeItem {
                 if (target instanceof ServerPlayer serverPlayer) {
                     serverPlayer.connection.send(new ClientboundSetEntityMotionPacket(target));
                 }
-            }
-            if (target.level() instanceof ServerLevel serverLevel) {
-                target.getPersistentData().putLong(HeavyAxeEvents.TAG_FALL_AMP_UNTIL,
-                        serverLevel.getGameTime() + Config.HeavyAxeFallAmpDurationTicks);
+                if (target.level() instanceof ServerLevel serverLevel) {
+                    HeavyAxeEvents.markLaunched(target, serverLevel);
+                }
             }
         }
         return super.hurtEnemy(stack, target, attacker);

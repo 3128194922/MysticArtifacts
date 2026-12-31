@@ -38,6 +38,55 @@ function Read-Main([string]$relative) {
     return Get-Content -Raw (Join-Path $mainRoot $relative)
 }
 
+function Assert-Vector([object]$actual, [double[]]$expected, [string]$label, [double]$tolerance) {
+    if ($null -eq $actual -or $actual.Count -ne 3) {
+        throw "$label must have exactly 3 components"
+    }
+    for ($i = 0; $i -lt 3; $i++) {
+        if ([Math]::Abs([double]$actual[$i] - $expected[$i]) -gt $tolerance) {
+            throw "$label expected [$($expected -join ', ')], got [$($actual -join ', ')]"
+        }
+    }
+}
+
+function Rotate-ItemEuler([double[]]$vector, [double[]]$rotation) {
+    $rx = $rotation[0] * [Math]::PI / 180.0
+    $ry = $rotation[1] * [Math]::PI / 180.0
+    $rz = $rotation[2] * [Math]::PI / 180.0
+    $x = [double]$vector[0]
+    $y = [double]$vector[1]
+    $z = [double]$vector[2]
+    # ItemTransform uses JOML rotationXYZ: matrix Rx * Ry * Rz, vector applies Rz first.
+    $x1 = $x * [Math]::Cos($rz) - $y * [Math]::Sin($rz)
+    $y1 = $x * [Math]::Sin($rz) + $y * [Math]::Cos($rz)
+    $x2 = $x1 * [Math]::Cos($ry) + $z * [Math]::Sin($ry)
+    $z2 = -$x1 * [Math]::Sin($ry) + $z * [Math]::Cos($ry)
+    $y3 = $y1 * [Math]::Cos($rx) - $z2 * [Math]::Sin($rx)
+    $z3 = $y1 * [Math]::Sin($rx) + $z2 * [Math]::Cos($rx)
+    return @($x2, $y3, $z3)
+}
+
+function Assert-GripAtPalm([object]$transform, [string]$label, [bool]$leftHand) {
+    $rotation = @([double]$transform.rotation[0], [double]$transform.rotation[1], [double]$transform.rotation[2])
+    # Vanilla ItemTransform mirrors left-hand translation.x and negates rotation y/z.
+    $translation = @([double]$transform.translation[0], [double]$transform.translation[1], [double]$transform.translation[2])
+    if ($leftHand) {
+        $translation[0] = -$translation[0]
+        $rotation[1] = -$rotation[1]
+        $rotation[2] = -$rotation[2]
+    }
+    $scale = [double]$transform.scale[1]
+    $gripModelY = 1.04
+    $itemSpaceGripY = (-0.58 + $gripModelY * 0.42) * $scale
+    $rotated = Rotate-ItemEuler @(0.0, $itemSpaceGripY, 0.0) $rotation
+    $result = @(
+        ($rotated[0] + $translation[0] * 0.0625),
+        ($rotated[1] + $translation[1] * 0.0625),
+        ($rotated[2] + $translation[2] * 0.0625)
+    )
+    Assert-Vector $result @(0.0, 0.0, 0.0) "$label grip position" 0.002
+}
+
 $itemsText = Read-Main 'java/com/uniye/mysticartifacts/init/ModItems.java'
 $creativeTabText = Read-Main 'java/com/uniye/mysticartifacts/init/ModCreativeModTabs.java'
 $itemText = Read-Main 'java/com/uniye/mysticartifacts/item/impl/FlagSpearItem.java'
@@ -228,6 +277,53 @@ if ($handheldModelText -notmatch '"parent"\s*:\s*"minecraft:builtin/entity"' -or
 if ($thrownModelText -notmatch 'minecraft:item/generated' -or $thrownModelText -notmatch 'mysticartifacts:item/flag_spear_thrown') {
     throw 'Thrown static fallback model is broken'
 }
+$handheldModel = $handheldModelText | ConvertFrom-Json
+$handheldDisplay = $handheldModel.display
+$expectedHandTransforms = @{
+    'thirdperson_righthand' = @{ rotation = @(55.0, 0.0, 0.0); translation = @(0.0, 3.022, 4.317); scale = 2.3; left = $false }
+    'thirdperson_lefthand' = @{ rotation = @(55.0, 180.0, 0.0); translation = @(0.0, 3.022, 4.317); scale = 2.3; left = $true }
+    'firstperson_righthand' = @{ rotation = @(0.0, -90.0, 25.0); translation = @(0.0, 3.322, -1.549); scale = 1.6; left = $false }
+    'firstperson_lefthand' = @{ rotation = @(0.0, 90.0, -25.0); translation = @(0.0, 3.322, -1.549); scale = 1.6; left = $true }
+}
+foreach ($name in $expectedHandTransforms.Keys) {
+    $expected = $expectedHandTransforms[$name]
+    $transform = $handheldDisplay.$name
+    if ($null -eq $transform) { throw "Missing held display transform: $name" }
+    Assert-Vector $transform.rotation $expected.rotation "$name rotation (vanilla handheld, spear head up)" 0.0001
+    Assert-Vector $transform.translation $expected.translation "$name grip translation" 0.001
+    Assert-Vector $transform.scale @($expected.scale, $expected.scale, $expected.scale) "$name scale must be exactly 2x previous size" 0.0001
+    Assert-GripAtPalm $transform $name $expected.left
+}
+foreach ($thirdName in @('thirdperson_righthand', 'thirdperson_lefthand')) {
+    $thirdTransform = $handheldDisplay.$thirdName
+    $thirdRotation = @([double]$thirdTransform.rotation[0], [double]$thirdTransform.rotation[1], [double]$thirdTransform.rotation[2])
+    if ($thirdName -eq 'thirdperson_lefthand') {
+        $thirdRotation[1] = -$thirdRotation[1]
+        $thirdRotation[2] = -$thirdRotation[2]
+    }
+    $headDirection = Rotate-ItemEuler @(0.0, 1.0, 0.0) $thirdRotation
+    if ($headDirection[2] -le 0.0) {
+        throw "$thirdName flag head must point to positive item Z (world up)"
+    }
+    Assert-Vector $headDirection @(0.0, 0.574, 0.819) "$thirdName pole +Y must keep upright tilt" 0.001
+    $clothDirection = Rotate-ItemEuler @(1.0, 0.0, 0.0) $thirdRotation
+    # 反向后：右手旗布+X 朝+X，左手经 ItemTransform 镜像后旗布+X 朝-X，均朝外不遮脸。
+    $expectedClothX = if ($thirdName -eq 'thirdperson_righthand') { 1.0 } else { -1.0 }
+    Assert-Vector $clothDirection @($expectedClothX, 0.0, 0.0) "$thirdName flag cloth +X must spread sideways" 0.0001
+}
+Assert-Vector $handheldDisplay.ground.rotation @(0.0, 0.0, 90.0) 'ground rotation must stay unchanged' 0.0001
+Assert-Vector $handheldDisplay.ground.translation @(0.0, 2.0, 0.0) 'ground translation must stay unchanged' 0.0001
+Assert-Vector $handheldDisplay.ground.scale @(0.85, 0.85, 0.85) 'ground scale must stay unchanged' 0.0001
+Assert-Vector $handheldDisplay.fixed.rotation @(0.0, 0.0, -38.0) 'fixed rotation must stay unchanged' 0.0001
+Assert-Vector $handheldDisplay.fixed.translation @(0.0, 0.5, 0.0) 'fixed translation must stay unchanged' 0.0001
+Assert-Vector $handheldDisplay.fixed.scale @(0.95, 0.95, 0.95) 'fixed scale must stay unchanged' 0.0001
+Assert-Vector $handheldDisplay.head.rotation @(0.0, 0.0, 0.0) 'head rotation must stay unchanged' 0.0001
+Assert-Vector $handheldDisplay.head.translation @(0.0, 0.25, 0.0) 'head translation must stay unchanged' 0.0001
+Assert-Vector $handheldDisplay.head.scale @(0.9, 0.9, 0.9) 'head scale must stay unchanged' 0.0001
+$thrownModel = $thrownModelText | ConvertFrom-Json
+Assert-Vector $thrownModel.display.ground.rotation @(0.0, 0.0, -30.0) 'thrown ground rotation must stay unchanged' 0.0001
+Assert-Vector $thrownModel.display.ground.translation @(0.0, 1.5, 0.0) 'thrown ground translation must stay unchanged' 0.0001
+Assert-Vector $thrownModel.display.ground.scale @(0.55, 0.55, 0.55) 'thrown ground scale must stay unchanged' 0.0001
 
 # ---- 贴图尺寸与内容哈希（原样接入附件，禁止重绘） ----
 $expectedTextures = @(

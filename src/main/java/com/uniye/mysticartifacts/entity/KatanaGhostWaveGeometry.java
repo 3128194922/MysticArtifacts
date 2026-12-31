@@ -251,8 +251,12 @@ public final class KatanaGhostWaveGeometry {
     // ---- 姿态基 ----
 
     /**
-     * 由飞行方向与滚转角构建弹体局部正交基：{@code forward / right / up}。
-     * 垂直或接近垂直方向时使用水平回退轴，保证结果有限、无 NaN。
+     * 由飞行方向与滚转角构建弹体局部正交基。
+     *
+     * <p>局部坐标映射：{@code +X} 为横翼轴，{@code +Y} 为飞行反方向（局部凸刃位于 -Y，
+     * 因此凸刃朝飞行方向、两翼在后），{@code +Z} 为月牙平面法线（碰撞厚度方向）。
+     * 滚转围绕飞行方向旋转横翼轴与平面法线，分量投影与飞行方向保持一致。
+     * 垂直或接近垂直方向时使用水平回退轴，保证结果有限、无 NaN。</p>
      */
     public static Orientation orientation(float dirX, float dirY, float dirZ, float rollDegrees) {
         double fx = dirX;
@@ -293,18 +297,18 @@ public final class KatanaGhostWaveGeometry {
         double roll = Double.isFinite(rollDegrees) ? Math.toRadians(rollDegrees) : 0.0D;
         double cos = Math.cos(roll);
         double sin = Math.sin(roll);
-        // 绕 forward 旋转：right 向 up 旋转 roll 角度
+        // 绕飞行方向滚转：横翼轴 (local +X) 向平面法线 (local +Z) 倾斜
         double rolledRx = rx * cos + ux * sin;
         double rolledRy = ry * cos + uy * sin;
         double rolledRz = rz * cos + uz * sin;
-        double rolledUx = ux * cos - rx * sin;
-        double rolledUy = uy * cos - ry * sin;
-        double rolledUz = uz * cos - rz * sin;
+        double rolledFx = ux * cos - rx * sin;
+        double rolledFy = uy * cos - ry * sin;
+        double rolledFz = uz * cos - rz * sin;
 
         return new Orientation(
-                (float) fx, (float) fy, (float) fz,
+                (float) rolledFx, (float) rolledFy, (float) rolledFz,
                 (float) rolledRx, (float) rolledRy, (float) rolledRz,
-                (float) rolledUx, (float) rolledUy, (float) rolledUz);
+                (float) -fx, (float) -fy, (float) -fz);
     }
 
     // ---- 世界坐标包围盒 ----
@@ -541,17 +545,17 @@ public final class KatanaGhostWaveGeometry {
         }
     }
 
-    /** 弹体局部正交基（已应用滚转）。 */
+    /** 弹体局部正交基（已应用滚转）；三个字段依次为局部 +Z / +X / +Y 轴的世界列向量。 */
     public static final class Orientation {
-        /** 飞行方向（局部 +Z 轴）。 */
+        /** 局部 +Z 轴：月牙平面法线（碰撞厚度方向，随滚转）。 */
         public final float fx;
         public final float fy;
         public final float fz;
-        /** 局部水平轴（局部 +X 轴，已滚转）。 */
+        /** 局部 +X 轴：两翼横向轴（随滚转）。 */
         public final float rx;
         public final float ry;
         public final float rz;
-        /** 局部垂直轴（局部 +Y 轴，已滚转）。 */
+        /** 局部 +Y 轴：飞行反方向（凸刃位于局部 -Y，两翼在后）。 */
         public final float ux;
         public final float uy;
         public final float uz;

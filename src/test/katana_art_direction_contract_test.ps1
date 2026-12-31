@@ -16,7 +16,7 @@ $failures = @()
 
 foreach ($check in @(
     @{ Text = $mesh; Name = 'blood arc mesh'; Tokens = @('renderBloodArcLayer', 'segmentAlpha', 'drawSide', 'OUTER_SPIKE') },
-    @{ Text = $slash; Name = 'slash renderer'; Tokens = @('STYLE_GHOST', 'KatanaGhostWaveRenderer.render', 'renderBloodArcLayer') },
+    @{ Text = $slash; Name = 'slash renderer'; Tokens = @('STYLE_DASH', 'STYLE_GHOST', 'KatanaGhostWaveRenderer.render') },
     @{ Text = $circle; Name = 'circle slash renderer'; Tokens = @('renderCircleBloodArc', 'pulse', 'renderCoreRing') },
     @{ Text = $ghostRenderer; Name = 'ghost wave renderer'; Tokens = @('katana_ghost_wave.png', 'GLOW_SCALE', 'GLOW_ALPHA', 'TRAIL_NEAR_OFFSET', 'TRAIL_FAR_OFFSET', 'renderBody', 'renderPlane', 'debugGhostWave') },
     @{ Text = $ghostMesh; Name = 'ghost wave mesh'; Tokens = @('BODY_VERTICES', 'renderBody', 'renderPlane', 'renderDebugLines') }

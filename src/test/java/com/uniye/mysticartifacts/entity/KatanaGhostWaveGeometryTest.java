@@ -20,6 +20,7 @@ public final class KatanaGhostWaveGeometryTest {
         testTipsHit();
         testOutsideMisses();
         testRollChangesCollision();
+        testConvexLeadsAndFollowsAim();
         testVerticalAndNearVerticalNoNaN();
         testHighSpeedSweep();
         testWallBeforeAndBehindTarget();
@@ -33,20 +34,26 @@ public final class KatanaGhostWaveGeometryTest {
     private static void testFrontCenterBladeHits() {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
         check(KatanaGhostWaveGeometry.containsLocalPoint(0.0F, -0.45F), "center band should be solid");
+        float[] center = worldPoint(o, 0.0F, -0.45F, 0.0F);
+        checkNear(0.45F, center[2], EPS, "convex center band should lie ahead along flight direction");
+        checkNear(0.0F, center[0], EPS, "center band lateral");
+        checkNear(0.0F, center[1], EPS, "center band vertical");
         float atStart = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(0, -0.45, 0, 0.10, 0.06, 0.05));
+                0, 0, 0, o, 0, 0, 1, box(center[0], center[1], center[2], 0.10, 0.06, 0.05));
         check(atStart == 0.0F, "center blade overlapping at t=0 should hit immediately, got " + atStart);
         float onPath = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(0, -0.45, 0.5, 0.10, 0.06, 0.05));
-        check(finiteInUnit(onPath) && onPath > 0.2F && onPath < 0.45F,
-                "center blade in path should hit around t=0.3, got " + onPath);
+                0, 0, 0, o, 0, 0, 1, box(0.0, 0.0, 1.0, 0.10, 0.06, 0.05));
+        check(finiteInUnit(onPath) && onPath > 0.1F && onPath < 0.4F,
+                "center blade in path should hit around t=0.225, got " + onPath);
     }
 
     private static void testConcaveCavityMisses() {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
         check(!KatanaGhostWaveGeometry.containsLocalPoint(0.0F, 0.15F), "cavity should be empty");
+        // 凹腔位于月牙开口一侧（局部 +Y -> 世界 -飞行方向），扫掠前进时始终留在腔体后方
+        float[] cavity = worldPoint(o, 0.0F, 0.15F, 0.0F);
         float hit = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(0, 0.15, 0.3, 0.25, 0.12, 0.06));
+                0, 0, 0, o, 0, 0, 1, box(cavity[0], cavity[1], cavity[2], 0.25, 0.06, 0.12));
         check(!Float.isFinite(hit), "concave transparent cavity must not hit, got " + hit);
     }
 
@@ -54,46 +61,65 @@ public final class KatanaGhostWaveGeometryTest {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
         check(KatanaGhostWaveGeometry.containsLocalPoint(1.49F, 0.56F), "right tip should be solid");
         check(KatanaGhostWaveGeometry.containsLocalPoint(-1.49F, 0.56F), "left tip should be solid");
+        float[] rightTip = worldPoint(o, 1.49F, 0.56F, 0.0F);
+        float[] leftTip = worldPoint(o, -1.49F, 0.56F, 0.0F);
+        check(rightTip[2] < -0.5F && leftTip[2] < -0.5F, "tips should trail behind flight direction");
         float right = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(1.49, 0.56, 0.5, 0.025, 0.025, 0.05));
+                0, 0, 0, o, 0, 0, 1, box(rightTip[0], rightTip[1], rightTip[2], 0.03, 0.05, 0.03));
         float left = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(-1.49, 0.56, 0.5, 0.025, 0.025, 0.05));
+                0, 0, 0, o, 0, 0, 1, box(leftTip[0], leftTip[1], leftTip[2], 0.03, 0.05, 0.03));
         check(finiteInUnit(right), "right tip should hit, got " + right);
         check(finiteInUnit(left), "left tip should hit, got " + left);
     }
 
     private static void testOutsideMisses() {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
-        float below = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(0, -0.90, 0.5, 0.2, 0.05, 0.05));
         float farSide = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(2.40, 0.0, 0.5, 0.1, 0.2, 0.05));
-        float aboveTips = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 1, box(0, 0.78, 0.5, 0.2, 0.03, 0.05));
-        check(!Float.isFinite(below), "outside below crescent must not hit, got " + below);
+                0, 0, 0, o, 0, 0, 1, box(2.40, 0.0, 0.45, 0.10, 0.10, 0.05));
+        float abovePlane = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                0, 0, 0, o, 0, 0, 1, box(0.0, 0.40, 0.45, 0.20, 0.05, 0.05));
+        float behindWings = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                0, 0, 0, o, 0, 0, 1, box(0.0, 0.0, -1.0, 0.20, 0.10, 0.05));
         check(!Float.isFinite(farSide), "outside right of crescent must not hit, got " + farSide);
-        check(!Float.isFinite(aboveTips), "above crescent must not hit, got " + aboveTips);
+        check(!Float.isFinite(abovePlane), "outside crescent thickness plane must not hit, got " + abovePlane);
+        check(!Float.isFinite(behindWings), "behind the wings must not hit, got " + behindWings);
     }
 
     private static void testRollChangesCollision() {
         KatanaGhostWaveGeometry.Orientation unrolled = orientation(0, 0, 1, 0);
         KatanaGhostWaveGeometry.Orientation rolled = orientation(0, 0, 1, 35);
-        float localX = 1.49F;
-        float localY = 0.56F;
-        float wx = rolled.rx * localX + rolled.ux * localY;
-        float wy = rolled.ry * localX + rolled.uy * localY;
-        float wz = rolled.rz * localX + rolled.uz * localY;
-        KatanaGhostWaveGeometry.Bounds rolledTipBox = box(wx, wy, wz, 0.02, 0.02, 0.06);
+        float[] rolledTip = worldPoint(rolled, 1.49F, 0.56F, 0.0F);
+        KatanaGhostWaveGeometry.Bounds rolledTipBox = box(
+                rolledTip[0], rolledTip[1], rolledTip[2], 0.03, 0.03, 0.03);
         float rolledHit = KatanaGhostWaveGeometry.sweepSegmentsVsBox(0, 0, 0, rolled, 0, 0, 1, rolledTipBox);
         float unrolledHit = KatanaGhostWaveGeometry.sweepSegmentsVsBox(0, 0, 0, unrolled, 0, 0, 1, rolledTipBox);
         check(finiteInUnit(rolledHit), "35-degree rolled tip box should hit rolled wave, got " + rolledHit);
         check(!Float.isFinite(unrolledHit), "rolled tip box must miss unrolled wave, got " + unrolledHit);
+        float[] flatTip = worldPoint(unrolled, 1.49F, 0.56F, 0.0F);
         float unrolledTipHit = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, unrolled, 0, 0, 1, box(localX, localY, 0, 0.02, 0.02, 0.06));
+                0, 0, 0, unrolled, 0, 0, 1, box(flatTip[0], flatTip[1], flatTip[2], 0.03, 0.03, 0.03));
         float rolledTipMiss = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, rolled, 0, 0, 1, box(localX, localY, 0, 0.02, 0.02, 0.06));
+                0, 0, 0, rolled, 0, 0, 1, box(flatTip[0], flatTip[1], flatTip[2], 0.03, 0.03, 0.03));
         check(finiteInUnit(unrolledTipHit), "unrolled tip box should hit unrolled wave");
         check(!Float.isFinite(rolledTipMiss), "unrolled tip box must miss rolled wave, got " + rolledTipMiss);
+    }
+
+    private static void testConvexLeadsAndFollowsAim() {
+        float[] dir = {0.3F, 0.4F, 0.8F};
+        float len = length(dir[0], dir[1], dir[2]);
+        float fx = dir[0] / len;
+        float fy = dir[1] / len;
+        float fz = dir[2] / len;
+        KatanaGhostWaveGeometry.Orientation o = orientation(fx, fy, fz, 25.0F);
+        float[] apex = worldPoint(o, 0.0F, -0.70F, 0.0F);
+        float[] wingRight = worldPoint(o, 1.49F, 0.56F, 0.0F);
+        float[] wingLeft = worldPoint(o, -1.49F, 0.56F, 0.0F);
+        check(dot(apex, fx, fy, fz) > 0.5F, "convex apex must point along flight direction");
+        check(dot(wingRight, fx, fy, fz) < -0.5F, "right wing must trail behind flight direction");
+        check(dot(wingLeft, fx, fy, fz) < -0.5F, "left wing must trail behind flight direction");
+        float wingLengthSqr = wingRight[0] * wingRight[0] + wingRight[1] * wingRight[1]
+                + wingRight[2] * wingRight[2];
+        check(wingLengthSqr > 1.5F * 1.5F, "wings must spread laterally");
     }
 
     private static void testVerticalAndNearVerticalNoNaN() {
@@ -102,22 +128,24 @@ public final class KatanaGhostWaveGeometryTest {
                 {0.02F, 0.9997F, 0.02F}, {-0.01F, -0.9999F, 0.03F}
         };
         for (float[] direction : directions) {
+            float dirLength = length(direction[0], direction[1], direction[2]);
+            float fx = direction[0] / dirLength;
+            float fy = direction[1] / dirLength;
+            float fz = direction[2] / dirLength;
             for (float roll : new float[]{0.0F, 35.0F, -35.0F}) {
-                KatanaGhostWaveGeometry.Orientation o = orientation(direction[0], direction[1], direction[2], roll);
+                KatanaGhostWaveGeometry.Orientation o = orientation(fx, fy, fz, roll);
                 check(o.isFinite(), "orientation must be finite for " + direction[1] + " roll " + roll);
-                checkNear(1.0F, length(o.fx, o.fy, o.fz), 1.0E-4F, "forward length");
-                checkNear(1.0F, length(o.rx, o.ry, o.rz), 1.0E-4F, "right length");
-                checkNear(1.0F, length(o.ux, o.uy, o.uz), 1.0E-4F, "up length");
-                checkNear(0.0F, dot(o.fx, o.fy, o.fz, o.rx, o.ry, o.rz), 1.0E-4F, "forward·right");
-                checkNear(0.0F, dot(o.fx, o.fy, o.fz, o.ux, o.uy, o.uz), 1.0E-4F, "forward·up");
-                checkNear(0.0F, dot(o.rx, o.ry, o.rz, o.ux, o.uy, o.uz), 1.0E-4F, "right·up");
-                float localX = 0.0F;
-                float localY = -0.45F;
-                float wx = o.rx * localX + o.ux * localY;
-                float wy = o.ry * localX + o.uy * localY;
-                float wz = o.rz * localX + o.uz * localY;
+                checkNear(1.0F, length(o.fx, o.fy, o.fz), 1.0E-4F, "local +Z axis length");
+                checkNear(1.0F, length(o.rx, o.ry, o.rz), 1.0E-4F, "local +X axis length");
+                checkNear(1.0F, length(o.ux, o.uy, o.uz), 1.0E-4F, "local +Y axis length");
+                checkNear(0.0F, dot3(o.fx, o.fy, o.fz, o.rx, o.ry, o.rz), 1.0E-4F, "axis +Z·+X");
+                checkNear(0.0F, dot3(o.fx, o.fy, o.fz, o.ux, o.uy, o.uz), 1.0E-4F, "axis +Z·+Y");
+                checkNear(0.0F, dot3(o.rx, o.ry, o.rz, o.ux, o.uy, o.uz), 1.0E-4F, "axis +X·+Y");
+                checkNear(-1.0F, dot3(o.ux, o.uy, o.uz, fx, fy, fz), 1.0E-4F,
+                        "local +Y is opposite flight");
+                float[] wp = worldPoint(o, 0.0F, -0.45F, 0.0F);
                 float hit = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                        0, 0, 0, o, o.fx, o.fy, o.fz, box(wx, wy, wz, 0.05, 0.05, 0.05));
+                        0, 0, 0, o, fx, fy, fz, box(wp[0], wp[1], wp[2], 0.05, 0.05, 0.05));
                 check(hit == 0.0F, "vertical wave should hit band box at origin, got " + hit);
             }
         }
@@ -125,27 +153,24 @@ public final class KatanaGhostWaveGeometryTest {
 
     private static void testHighSpeedSweep() {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 10);
-        float wx = o.ux * -0.45F;
-        float wy = o.uy * -0.45F;
-        float wz = o.uz * -0.45F;
         // 弹体沿 +Z 一次扫过 8 格，小目标位于 5 格处
-        KatanaGhostWaveGeometry.Bounds target = box(wx, wy, wz + 5.0D, 0.05, 0.05, 0.05);
-        float hit = KatanaGhostWaveGeometry.sweepSegmentsVsBox(0, 0, 0, o, 0, 0, 8, target);
+        float hit = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                0, 0, 0, o, 0, 0, 8, box(0.0, 0.0, 5.0, 0.05, 0.05, 0.05));
         check(finiteInUnit(hit), "high-speed sweep should hit target at 5 blocks, got " + hit);
-        checkNear(5.0F / 8.0F, hit, 0.04F, "high-speed sweep hit time");
+        check(hit > 0.45F && hit < 0.65F, "high-speed sweep hit time should track target: got " + hit);
         float beyond = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 8, box(wx, wy, wz + 9.0D, 0.05, 0.05, 0.05));
+                0, 0, 0, o, 0, 0, 8, box(0.0, 0.0, 9.0, 0.05, 0.05, 0.05));
         check(!Float.isFinite(beyond), "target beyond sweep end must not hit, got " + beyond);
     }
 
     private static void testWallBeforeAndBehindTarget() {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
-        KatanaGhostWaveGeometry.Bounds wall = box(0, -0.45, 2.1, 0.5, 0.35, 0.1);
+        KatanaGhostWaveGeometry.Bounds wall = box(0, 0, 2.1, 0.5, 0.35, 0.1);
         float wallT = KatanaGhostWaveGeometry.sweepSegmentsVsBox(0, 0, 0, o, 0, 0, 4, wall);
         float frontTargetT = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 4, box(0, -0.45, 1.0, 0.15, 0.15, 0.15));
+                0, 0, 0, o, 0, 0, 4, box(0, 0, 1.0, 0.15, 0.15, 0.15));
         float behindTargetT = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 4, box(0, -0.45, 2.7, 0.15, 0.15, 0.15));
+                0, 0, 0, o, 0, 0, 4, box(0, 0, 2.7, 0.15, 0.15, 0.15));
         check(finiteInUnit(wallT), "wall should be hit, got " + wallT);
         check(finiteInUnit(frontTargetT) && frontTargetT < wallT,
                 "target before wall should hit earlier than block: target=" + frontTargetT + " wall=" + wallT);
@@ -157,36 +182,36 @@ public final class KatanaGhostWaveGeometryTest {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
         // 月牙右尖边缘撞墙 -> 整道剑气消散
         float edgeWallT = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 4, box(1.48, 0.56, 2.1, 0.03, 0.03, 0.1));
+                0, 0, 0, o, 0, 0, 4, box(1.48, 0.0, 2.1, 0.03, 0.03, 0.1));
         check(finiteInUnit(edgeWallT), "crescent tip edge should hit wall, got " + edgeWallT);
-        // 中心凹陷空腔内的窄柱 -> 允许穿过
+        // 位于凹腔开口侧（月牙后方）的窄柱 -> 允许穿过
         float cavityPillarT = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
-                0, 0, 0, o, 0, 0, 4, box(0.0, 0.15, 2.1, 0.08, 0.10, 0.1));
-        check(!Float.isFinite(cavityPillarT), "narrow pillar in transparent cavity should pass, got " + cavityPillarT);
+                0, 0, 0, o, 0, 0, 4, box(0.0, 0.0, -0.2, 0.08, 0.06, 0.10));
+        check(!Float.isFinite(cavityPillarT), "narrow pillar behind blade cavity should pass, got " + cavityPillarT);
     }
 
     private static void testNonFullBlockShapeBoxes() {
         KatanaGhostWaveGeometry.Orientation o = orientation(0, 0, 1, 0);
-        // 模拟台阶/薄板：只占下半格高度，仍与月牙下沿相交
+        // 模拟台阶/薄板：只占下半格高度，仍与月牙刃身相交
         List<KatanaGhostWaveGeometry.Bounds> slabBoxes = new ArrayList<>();
-        slabBoxes.add(box(0.0, -0.75, 2.1, 1.0, 0.05, 0.1));
+        slabBoxes.add(box(0.0, 0.0, 2.1, 1.0, 0.05, 0.1));
         float slabT = KatanaGhostWaveGeometry.sweepSegmentsVsBoxes(
                 0, 0, 0, o, 0, 0, 4, slabBoxes);
-        check(finiteInUnit(slabT), "slab bottom shape should hit crescent lower edge, got " + slabT);
+        check(finiteInUnit(slabT), "slab bottom shape should hit crescent blade, got " + slabT);
 
-        // 模拟栅栏组合形状：细柱位于尖端命中，另一根位于凹陷内不命中
+        // 模拟栅栏组合形状：细柱位于尖端命中，另一根位于横向范围外不命中
         List<KatanaGhostWaveGeometry.Bounds> fenceBoxes = new ArrayList<>();
-        fenceBoxes.add(box(1.48, 0.56, 2.1, 0.03, 0.05, 0.1));
-        fenceBoxes.add(box(0.0, 0.15, 2.1, 0.05, 0.10, 1.0));
+        fenceBoxes.add(box(1.48, 0.0, 2.1, 0.03, 0.05, 0.1));
+        fenceBoxes.add(box(-2.0, 0.0, 2.1, 0.05, 0.10, 1.0));
         float fenceT = KatanaGhostWaveGeometry.sweepSegmentsVsBoxes(
                 0, 0, 0, o, 0, 0, 4, fenceBoxes);
         check(finiteInUnit(fenceT), "thin fence post at tip should hit, got " + fenceT);
 
-        List<KatanaGhostWaveGeometry.Bounds> cavityOnly = new ArrayList<>();
-        cavityOnly.add(box(0.0, 0.15, 2.1, 0.05, 0.10, 1.0));
+        List<KatanaGhostWaveGeometry.Bounds> outsideOnly = new ArrayList<>();
+        outsideOnly.add(box(-2.0, 0.0, 2.1, 0.05, 0.10, 1.0));
         float gapT = KatanaGhostWaveGeometry.sweepSegmentsVsBoxes(
-                0, 0, 0, o, 0, 0, 4, cavityOnly);
-        check(!Float.isFinite(gapT), "thin obstacle only in cavity must not hit, got " + gapT);
+                0, 0, 0, o, 0, 0, 4, outsideOnly);
+        check(!Float.isFinite(gapT), "thin obstacle outside lateral extent must not hit, got " + gapT);
     }
 
     private static void testRangeConfigurationHelper() {
@@ -229,6 +254,14 @@ public final class KatanaGhostWaveGeometryTest {
         return KatanaGhostWaveGeometry.orientation(fx, fy, fz, roll);
     }
 
+    private static float[] worldPoint(KatanaGhostWaveGeometry.Orientation o, float lx, float ly, float lz) {
+        return new float[]{
+                o.rx * lx + o.ux * ly + o.fx * lz,
+                o.ry * lx + o.uy * ly + o.fy * lz,
+                o.rz * lx + o.uz * ly + o.fz * lz
+        };
+    }
+
     private static KatanaGhostWaveGeometry.Bounds box(double cx, double cy, double cz,
                                                       double hx, double hy, double hz) {
         return new KatanaGhostWaveGeometry.Bounds(cx - hx, cy - hy, cz - hz,
@@ -243,7 +276,11 @@ public final class KatanaGhostWaveGeometryTest {
         return (float) Math.sqrt(x * x + y * y + z * z);
     }
 
-    private static float dot(float ax, float ay, float az, float bx, float by, float bz) {
+    private static float dot(float[] point, float x, float y, float z) {
+        return point[0] * x + point[1] * y + point[2] * z;
+    }
+
+    private static float dot3(float ax, float ay, float az, float bx, float by, float bz) {
         return ax * bx + ay * by + az * bz;
     }
 

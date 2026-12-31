@@ -3,19 +3,31 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $rendererPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaSlashRenderer.java'
 $circleRendererPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaCircleSlashRenderer.java'
+$ghostRendererPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/render/KatanaGhostWaveRenderer.java'
+$geometryPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/entity/KatanaGhostWaveGeometry.java'
 
 $rendererText = Get-Content -Raw $rendererPath
 $circleRendererText = Get-Content -Raw $circleRendererPath
+$ghostRendererText = Get-Content -Raw $ghostRendererPath
+$geometryText = Get-Content -Raw $geometryPath
 $failures = [System.Collections.Generic.List[string]]::new()
 
 foreach ($entry in @(
-    @{ Name = 'Katana slash'; Text = $rendererText },
     @{ Name = 'Katana circle slash'; Text = $circleRendererText }
 )) {
     if ($entry.Text -notmatch 'FORWARD_ALIGNMENT_DEGREES\s*=\s*180\.0F' -or
         $entry.Text -notmatch '-\s*90\.0F\s*\+\s*FORWARD_ALIGNMENT_DEGREES') {
         $failures.Add("$($entry.Name) renderer does not align its half-moon with the player's forward direction")
     }
+}
+if ($rendererText -notmatch 'KatanaGhostWaveRenderer\.render') {
+    $failures.Add('Katana slash renderer must delegate dash and ghost slash to the ghost wave renderer')
+}
+if ($ghostRendererText -notmatch 'getWaveOrientation\(\)') {
+    $failures.Add('Ghost wave renderer must use the shared wave orientation')
+}
+if ($geometryText -notmatch '\(float\) -fx, \(float\) -fy, \(float\) -fz\)') {
+    $failures.Add('Ghost wave geometry must map local +Y opposite the flight direction (convex leads, wings trail)')
 }
 
 if ($failures.Count -gt 0) {

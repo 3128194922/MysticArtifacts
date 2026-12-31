@@ -19,8 +19,8 @@ if ($meshText -notmatch 'renderHalfMoonLayer' -or
 if ($meshText -match 'slash\.obj|SlashBlade|Math\.PI \* 2\.0[D|F]') {
     $failures.Add('Katana mesh still contains SlashBlade or full-circle mesh logic')
 }
-if ($rendererText -notmatch 'renderBloodArcLayer' -or $rendererText -match 'renderSlashBlade') {
-    $failures.Add('Katana dash slash renderer must keep using the procedural blood arc mesh')
+if ($rendererText -notmatch 'KatanaGhostWaveRenderer\.render' -or $rendererText -match 'renderBloodArcLayer|renderSlashBlade') {
+    $failures.Add('Katana dash slash renderer must delegate to the ghost wave crescent renderer')
 }
 if ($circleRendererText -notmatch 'renderHalfMoonLayer' -or $circleRendererText -match 'renderSlashBlade') {
     $failures.Add('Katana circle renderer does not use the half-moon mesh')

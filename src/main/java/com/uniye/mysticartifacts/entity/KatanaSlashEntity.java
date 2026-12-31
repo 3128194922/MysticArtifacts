@@ -64,7 +64,7 @@ public class KatanaSlashEntity extends Projectile {
     private static final EntityDataAccessor<Float> WAVE_DIR_Z =
             SynchedEntityData.defineId(KatanaSlashEntity.class, EntityDataSerializers.FLOAT);
     private static final int MAX_LIFETIME = 80;
-    private static final double GHOST_SPEED = 1.0D;
+    private static final double GHOST_SPEED = 2.5D;
     private static final float GHOST_ROLL_RANGE_DEGREES = 35.0F;
     private static final float GHOST_FIXED_BASE_SIZE = 1.0F;
     private static final float VISUAL_ROLL_RANGE_DEGREES = 45.0F;
@@ -101,6 +101,7 @@ public class KatanaSlashEntity extends Projectile {
         slash.setYRot(player.getYRot());
         slash.setXRot(player.getXRot());
         slash.setDeltaMovement(dashVector);
+        slash.setWaveDirection(dashVector.x, dashVector.y, dashVector.z);
         level.addFreshEntity(slash);
         if (damageTargets) {
             slash.damageDashTargets(player, dashVector);
@@ -236,7 +237,8 @@ public class KatanaSlashEntity extends Projectile {
     public KatanaGhostWaveGeometry.Orientation getWaveOrientation() {
         Vec3 direction = getWaveDirection();
         return KatanaGhostWaveGeometry.orientation(
-                (float) direction.x, (float) direction.y, (float) direction.z, getRotationRoll());
+                (float) direction.x, (float) direction.y, (float) direction.z,
+                getRotationRoll() + getRotationOffset());
     }
 
     private static float randomSymmetric(RandomSource random, float range) {
@@ -292,7 +294,8 @@ public class KatanaSlashEntity extends Projectile {
 
         if (getStyle() == STYLE_DASH) {
             Vec3 motion = this.getDeltaMovement();
-            this.setPos(this.getX() + motion.x, this.getY() + motion.y, this.getZ() + motion.z);
+            this.setPos(this.getX() + motion.x, this.getY() + motion.y,
+                    this.getZ() + motion.z);
             return;
         }
 
@@ -306,6 +309,18 @@ public class KatanaSlashEntity extends Projectile {
         }
 
         Vec3 motion = getWaveDirection().scale(GHOST_SPEED);
+        double range = ghostRange();
+        double remaining = range - this.distanceTravelled;
+        if (remaining <= 0.0D) {
+            this.discard();
+            return;
+        }
+        double stepLength = motion.length();
+        boolean rangeCapped = stepLength >= remaining;
+        if (rangeCapped) {
+            // 最后一步按剩余射程截短，保证总射程仍为配置值
+            motion = motion.scale(remaining / stepLength);
+        }
         this.setDeltaMovement(motion);
         Vec3 origin = this.position();
         KatanaGhostWaveGeometry.Orientation orientation = getWaveOrientation();
@@ -329,7 +344,7 @@ public class KatanaSlashEntity extends Projectile {
 
         this.setPos(origin.x + motion.x, origin.y + motion.y, origin.z + motion.z);
         this.distanceTravelled += motion.length();
-        if (this.distanceTravelled >= ghostRange()) {
+        if (rangeCapped || this.distanceTravelled >= range) {
             this.discard();
         }
     }

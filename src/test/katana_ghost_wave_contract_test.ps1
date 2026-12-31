@@ -44,12 +44,17 @@ foreach ($token in @('WIDTH = 3.2F', 'HEIGHT = 1.6F', 'THICKNESS = 0.32F', 'SEGM
 
 # 实体：同步方向/滚转、持久化、方块体素碰撞、宽阶段单次查询、动态包围盒
 foreach ($token in @('WAVE_DIR_X', 'WAVE_DIR_Y', 'WAVE_DIR_Z', 'GHOST_ROLL_RANGE_DEGREES = 35.0F',
-        'getWaveOrientation()', 'super.readAdditionalSaveData(tag)', 'super.addAdditionalSaveData(tag)',
+        'GHOST_SPEED = 2.5D', 'super.tick()', 'setDeltaMovement(motion)', 'rangeCapped', 'remaining / stepLength',
+        'setWaveDirection(dashVector.x', 'getWaveOrientation()',
+        'super.readAdditionalSaveData(tag)', 'super.addAdditionalSaveData(tag)',
         'HitTargets', 'WaveDirX', 'getCollisionShape(', 'getChunkSource().hasChunk(',
         'makeBoundingBox()', 'sweepSegmentsVsBox(', 'getEntitiesOfClass(LivingEntity.class, broadPhase')) {
     if ($entity -notlike "*$token*") {
         $failures.Add("KatanaSlashEntity missing token: $token")
     }
+}
+if ($entity -like '*setDeltaMovement(Vec3.ZERO)*') {
+    $failures.Add('KatanaSlashEntity must not zero velocity with setDeltaMovement(Vec3.ZERO)')
 }
 if ($entity -match 'tEntity\s*>\s*blockHitT') {
     $failures.Add('KatanaSlashEntity must prioritize block collision on equal hit time')
@@ -68,10 +73,61 @@ if ($entity -notmatch 'GHOST_ROLL_RANGE_DEGREES' -or $entity -match 'createGhost
 foreach ($token in @('katana_ghost_wave.png', 'renderBody(', 'renderPlane(',
         'GLOW_SCALE = 1.06F', 'GLOW_ALPHA = 0.18F', 'TRAIL_NEAR_OFFSET = 0.28F',
         'TRAIL_NEAR_ALPHA = 0.22F', 'TRAIL_FAR_OFFSET = 0.65F', 'TRAIL_FAR_ALPHA = 0.09F',
-        'FAR_EFFECT_DISTANCE_SQR', 'debugGhostWave', 'renderDebugLines(')) {
+        'VISUAL_TILT_X_DEGREES = -30.0F',
+        'TILTED_NORMAL_Y = -(float) Math.sin(VISUAL_TILT_X_RADIANS)',
+        'TILTED_NORMAL_Z = (float) Math.cos(VISUAL_TILT_X_RADIANS)',
+        'Axis.XP.rotationDegrees(VISUAL_TILT_X_DEGREES)',
+        'translate(normalOffsetX, normalOffsetY, normalOffsetZ)',
+        'translate(normalOffsetX, backOffset + normalOffsetY, normalOffsetZ)',
+        'double facing = dx * normalX + dy * normalY + dz * normalZ',
+        'getBaseSize()', 'FAR_EFFECT_DISTANCE_SQR', 'debugGhostWave', 'renderDebugLines(')) {
     if ($ghostRenderer -notlike "*$token*") {
         $failures.Add("KatanaGhostWaveRenderer missing token: $token")
     }
+}
+
+# 视觉倾斜：仅渲染层约 30 度局部 X 负角；月牙、辉光、尾迹各自绕中心同倾角
+if ($ghostRenderer -notmatch 'VISUAL_TILT_X_DEGREES\s*=\s*-30\.0F') {
+    $failures.Add('Ghost wave visual tilt must be a fixed -30 degrees around local X')
+}
+$tiltRotationPattern = 'Axis\.XP\.rotationDegrees\(VISUAL_TILT_X_DEGREES\)'
+$tiltRotationCount = [regex]::Matches($ghostRenderer, $tiltRotationPattern).Count
+if ($tiltRotationCount -ne 3) {
+    $failures.Add("Ghost wave body, glow and trail must each apply the visual tilt exactly once, found $tiltRotationCount")
+}
+if ($ghostRenderer -notmatch 'poseStack\.mulPose\(Axis\.XP\.rotationDegrees\(VISUAL_TILT_X_DEGREES\)\);\s*KatanaGhostWaveMesh\.renderBody\(') {
+    $failures.Add('Ghost wave body must be rendered under the local X visual tilt')
+}
+if ($ghostRenderer -notmatch 'poseStack\.translate\(normalOffsetX, normalOffsetY, normalOffsetZ\);\s*poseStack\.mulPose\(Axis\.XP\.rotationDegrees\(VISUAL_TILT_X_DEGREES\)\);\s*poseStack\.scale\(GLOW_SCALE, GLOW_SCALE, 1\.0F\);\s*KatanaGhostWaveMesh\.renderPlane\(') {
+    $failures.Add('Ghost wave glow must rotate around its own center with the same visual tilt and scale within the tilted plane')
+}
+if ($ghostRenderer -notmatch 'poseStack\.translate\(normalOffsetX, backOffset \+ normalOffsetY, normalOffsetZ\);\s*poseStack\.mulPose\(Axis\.XP\.rotationDegrees\(VISUAL_TILT_X_DEGREES\)\);\s*poseStack\.scale\(scale, scale, 1\.0F\);\s*KatanaGhostWaveMesh\.renderPlane\(') {
+    $failures.Add('Ghost wave trail must rotate around its own center while keeping backOffset along original +Y and scale within the tilted plane')
+}
+
+# 辉光可见面：使用倾斜后的月牙法线判断镜头侧，而不是未倾斜的 orientation.forward
+if ($ghostRenderer -notmatch 'double normalX = orientation\.ux \* TILTED_NORMAL_Y \+ orientation\.fx \* TILTED_NORMAL_Z;\s*double normalY = orientation\.uy \* TILTED_NORMAL_Y \+ orientation\.fy \* TILTED_NORMAL_Z;\s*double normalZ = orientation\.uz \* TILTED_NORMAL_Y \+ orientation\.fz \* TILTED_NORMAL_Z;\s*double facing = dx \* normalX \+ dy \* normalY \+ dz \* normalZ;') {
+    $failures.Add('Ghost wave glow facing must be judged against the tilted crescent normal')
+}
+if ($ghostRenderer -match 'double facing = dx \* orientation\.fx \+ dy \* orientation\.fy \+ dz \* orientation\.fz') {
+    $failures.Add('Ghost wave glow still judges facing with the untilted forward axis')
+}
+if ($ghostRenderer -notmatch 'double normalOffsetX = 0\.0D;\s*double normalOffsetY = TILTED_NORMAL_Y \* side \* SIDE_SURFACE_OFFSET;\s*double normalOffsetZ = TILTED_NORMAL_Z \* side \* SIDE_SURFACE_OFFSET;') {
+    $failures.Add('Ghost wave additive layers must offset along the local tilted normal in pose space; world normal is only for facing')
+}
+
+# 调试碰撞轮廓：继续使用未倾斜的真实几何，不叠加视觉倾斜
+$debugBlock = [regex]::Match($ghostRenderer, 'if \(debugOutlines\) \{[\s\S]*?poseStack\.popPose\(\);\s*\}')
+if (-not $debugBlock.Success) {
+    $failures.Add('KatanaGhostWaveRenderer debug outline block was not found')
+} elseif ($debugBlock.Value -match 'VISUAL_TILT|rotationDegrees|mulPose') {
+    $failures.Add('Ghost wave debug collision outlines must keep true untilted geometry')
+}
+if ($ghostRenderer -match 'setWaveDirection\(|setDeltaMovement\(|sweepSegmentsVsBox') {
+    $failures.Add('KatanaGhostWaveRenderer must not alter shared collision geometry, speed or flight direction')
+}
+if ($oldRenderer -notmatch 'KatanaGhostWaveRenderer\.render' -or $oldRenderer -match 'renderBloodArcLayer') {
+    $failures.Add('KatanaSlashRenderer must render both dash and ghost styles with the ghost wave crescent visual')
 }
 if ($ghostRenderer -match '0xFF0000') {
     $failures.Add('Ghost wave body must keep texture colors (white vertex color), not tint 0xFF0000')
@@ -159,8 +215,8 @@ if (-not (Test-Path -LiteralPath $oldTexturePath)) {
 
 # 几何单元测试覆盖 15 项要求里的纯几何项
 foreach ($token in @('testFrontCenterBladeHits', 'testConcaveCavityMisses', 'testTipsHit', 'testOutsideMisses',
-        'testRollChangesCollision', 'testVerticalAndNearVerticalNoNaN', 'testHighSpeedSweep',
-        'testWallBeforeAndBehindTarget', 'testCrescentEdgeHitsWallAndCavityPasses',
+        'testRollChangesCollision', 'testConvexLeadsAndFollowsAim', 'testVerticalAndNearVerticalNoNaN',
+        'testHighSpeedSweep', 'testWallBeforeAndBehindTarget', 'testCrescentEdgeHitsWallAndCavityPasses',
         'testNonFullBlockShapeBoxes', 'testRangeConfigurationHelper')) {
     if ($geometryTest -notlike "*$token*") {
         $failures.Add("KatanaGhostWaveGeometryTest missing test: $token")
