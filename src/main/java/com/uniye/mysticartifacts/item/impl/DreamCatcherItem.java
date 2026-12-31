@@ -105,6 +105,26 @@ public class DreamCatcherItem extends Item {
         }
     }
 
+    /**
+     * 在方块自身交互之前拦截右键：容器（箱子、熔炉等）的 {@code Block.use} 会先打开界面并消耗点击，
+     * 导致 {@link #useOn} 永远拿不到它们。空网在非潜行时优先执行捕获；捕获返回 PASS 时
+     * 正常回落到方块交互（例如对着门、基岩仍执行原版行为），潜行时也跳过捕获以便打开箱子。
+     */
+    @Override
+    public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
+        if (hasCaptured(stack)) {
+            return InteractionResult.PASS;
+        }
+        Player player = context.getPlayer();
+        if (player != null && (player.isSecondaryUseActive() || !player.mayBuild())) {
+            return InteractionResult.PASS;
+        }
+        if (!(context.getLevel() instanceof ServerLevel serverLevel)) {
+            return InteractionResult.PASS;
+        }
+        return capture(serverLevel, context, stack);
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
@@ -113,7 +133,7 @@ public class DreamCatcherItem extends Item {
         }
         Player player = context.getPlayer();
         if (player != null && !player.mayBuild()) {
-            return InteractionResult.FAIL;
+            return InteractionResult.PASS;
         }
         ItemStack stack = context.getItemInHand();
         return hasCaptured(stack)
@@ -128,26 +148,26 @@ public class DreamCatcherItem extends Item {
             return InteractionResult.PASS;
         }
         if (state.getDestroySpeed(level, pos) < 0.0F) {
-            return InteractionResult.FAIL;
+            return InteractionResult.PASS;
         }
         if (state.is(UNCATCHABLE) || !isSafeToCapture(state)) {
-            return InteractionResult.FAIL;
+            return InteractionResult.PASS;
         }
         if (!(state.getBlock().asItem() instanceof BlockItem)
                 || state.getBlock().asItem() == Items.AIR
                 || new ItemStack(state.getBlock()).isEmpty()) {
-            return InteractionResult.FAIL;
+            return InteractionResult.PASS;
         }
         Player player = context.getPlayer();
         if (player != null && !level.mayInteract(player, pos)) {
-            return InteractionResult.FAIL;
+            return InteractionResult.PASS;
         }
 
         BlockEntity blockEntity = level.getBlockEntity(pos);
         if (blockEntity != null
                 && blockEntity.onlyOpCanSetNbt()
                 && (player == null || !player.canUseGameMasterBlocks())) {
-            return InteractionResult.FAIL;
+            return InteractionResult.PASS;
         }
 
         CompoundTag captured = new CompoundTag();
