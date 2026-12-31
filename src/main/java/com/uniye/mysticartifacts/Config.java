@@ -235,6 +235,9 @@ public class Config
     private static final ForgeConfigSpec.ConfigValue<Double> HEAVY_AXE_FALL_DAMAGE_MULTIPLIER = BUILDER
             .comment("Heavy Axe: fall damage multiplier applied to a launched target. Default 1.5.")
             .defineInRange("HeavyAxeFallDamageMultiplier", 1.5, 1.0, 100.0);
+    private static final ForgeConfigSpec.ConfigValue<Double> HEAVY_AXE_FALL_DISTANCE_BONUS = BUILDER
+            .comment("Heavy Axe: fixed extra fall distance added to the struck target's next fall. Default 10.0 blocks.")
+            .defineInRange("HeavyAxeFallDistanceBonus", 10.0, 0.0, 1000.0);
 
     public static final ForgeConfigSpec SPEC = BUILDER.build();
 
@@ -314,6 +317,7 @@ public class Config
     public static double HeavyAxeLaunchVertical = 0.9D;
     public static int HeavyAxeFallAmpDurationTicks = 100;
     public static double HeavyAxeFallDamageMultiplier = 1.5D;
+    public static double HeavyAxeFallDistanceBonus = 10.0D;
 
     @SubscribeEvent
     static void onLoad(final ModConfigEvent event)
@@ -398,5 +402,6 @@ public class Config
         HeavyAxeLaunchVertical = HEAVY_AXE_LAUNCH_VERTICAL.get();
         HeavyAxeFallAmpDurationTicks = HEAVY_AXE_FALL_AMP_DURATION.get();
         HeavyAxeFallDamageMultiplier = HEAVY_AXE_FALL_DAMAGE_MULTIPLIER.get();
+        HeavyAxeFallDistanceBonus = HEAVY_AXE_FALL_DISTANCE_BONUS.get();
     }
 }

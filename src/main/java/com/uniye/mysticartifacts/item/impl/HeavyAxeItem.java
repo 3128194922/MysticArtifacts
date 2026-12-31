@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * 重斧：钻石斧面板，命中时把目标沿「攻击者 → 目标」方向击飞并抬高，
- * 同时标记目标短时间内的摔落伤害倍率。
+ * 同时标记目标下一次落地按固定额外摔落距离与倍率结算摔落伤害。
  */
 public class HeavyAxeItem extends AxeItem {
     public HeavyAxeItem(Tier tier, float attackDamage, float attackSpeed, Properties properties) {
