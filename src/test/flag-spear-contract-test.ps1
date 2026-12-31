@@ -5,11 +5,21 @@ $mainRoot = Join-Path $projectRoot 'src/main'
 
 $requiredFiles = @(
     'java/com/uniye/mysticartifacts/item/impl/FlagSpearItem.java',
+    'java/com/uniye/mysticartifacts/entity/FlagSpearEntity.java',
+    'java/com/uniye/mysticartifacts/entity/FlagSpearPlantMath.java',
     'java/com/uniye/mysticartifacts/event/FlagSpearEvents.java',
     'java/com/uniye/mysticartifacts/network/FlagSpearTrailPacket.java',
+    'java/com/uniye/mysticartifacts/client/network/ClientPacketHandler.java',
     'java/com/uniye/mysticartifacts/client/flag/FlagSpearClientState.java',
     'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderer.java',
     'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderTypes.java',
+    'java/com/uniye/mysticartifacts/client/flag/FlagSpearModel.java',
+    'java/com/uniye/mysticartifacts/client/flag/FlagSpearItemRenderer.java',
+    'java/com/uniye/mysticartifacts/client/flag/FlagSpearItemClient.java',
+    'java/com/uniye/mysticartifacts/client/flag/FlagSpearEntityRenderer.java',
+    'java/com/uniye/mysticartifacts/client/flag/FlagSpearClothMath.java',
+    'java/com/uniye/mysticartifacts/client/flag/FlagSpearSwingTimeline.java',
+    'java/com/uniye/mysticartifacts/client/flag/FlagSpearTrailProfile.java',
     'resources/assets/mysticartifacts/models/item/flag_spear.json',
     'resources/assets/mysticartifacts/models/item/flag_spear_handheld.json',
     'resources/assets/mysticartifacts/models/item/flag_spear_thrown.json',
@@ -24,102 +34,234 @@ foreach ($relativePath in $requiredFiles) {
     }
 }
 
-$itemsText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/init/ModItems.java')
-$creativeTabText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/init/ModCreativeModTabs.java')
-$eventText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/event/FlagSpearEvents.java')
-$packetText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/network/FlagSpearTrailPacket.java')
-$networkText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/network/NetworkHandler.java')
-$handlerText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/network/ClientPacketHandler.java')
-$stateText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/flag/FlagSpearClientState.java')
-$rendererText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderer.java')
-$renderTypesText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderTypes.java')
-$clientEventsText = Get-Content -Raw (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/ClientModEvents.java')
-$modelText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/models/item/flag_spear.json')
-$handheldModelText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/models/item/flag_spear_handheld.json')
-$thrownModelText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/models/item/flag_spear_thrown.json')
-$zhText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/lang/zh_cn.json')
-$enText = Get-Content -Raw (Join-Path $mainRoot 'resources/assets/mysticartifacts/lang/en_us.json')
+function Read-Main([string]$relative) {
+    return Get-Content -Raw (Join-Path $mainRoot $relative)
+}
 
-if ($itemsText -notmatch 'FLAG_SPEAR\s*=\s*ITEMS\.register\("flag_spear"') {
-    throw 'Flag spear is not registered as flag_spear'
+$itemsText = Read-Main 'java/com/uniye/mysticartifacts/init/ModItems.java'
+$creativeTabText = Read-Main 'java/com/uniye/mysticartifacts/init/ModCreativeModTabs.java'
+$itemText = Read-Main 'java/com/uniye/mysticartifacts/item/impl/FlagSpearItem.java'
+$entityText = Read-Main 'java/com/uniye/mysticartifacts/entity/FlagSpearEntity.java'
+$eventText = Read-Main 'java/com/uniye/mysticartifacts/event/FlagSpearEvents.java'
+$packetText = Read-Main 'java/com/uniye/mysticartifacts/network/FlagSpearTrailPacket.java'
+$networkText = Read-Main 'java/com/uniye/mysticartifacts/network/NetworkHandler.java'
+$handlerText = Read-Main 'java/com/uniye/mysticartifacts/client/network/ClientPacketHandler.java'
+$stateText = Read-Main 'java/com/uniye/mysticartifacts/client/flag/FlagSpearClientState.java'
+$rendererText = Read-Main 'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderer.java'
+$renderTypesText = Read-Main 'java/com/uniye/mysticartifacts/client/flag/FlagSpearRenderTypes.java'
+$modelText = Read-Main 'java/com/uniye/mysticartifacts/client/flag/FlagSpearModel.java'
+$itemRendererText = Read-Main 'java/com/uniye/mysticartifacts/client/flag/FlagSpearItemRenderer.java'
+$itemClientText = Read-Main 'java/com/uniye/mysticartifacts/client/flag/FlagSpearItemClient.java'
+$entityRendererText = Read-Main 'java/com/uniye/mysticartifacts/client/flag/FlagSpearEntityRenderer.java'
+$clothMathText = Read-Main 'java/com/uniye/mysticartifacts/client/flag/FlagSpearClothMath.java'
+$timelineText = Read-Main 'java/com/uniye/mysticartifacts/client/flag/FlagSpearSwingTimeline.java'
+$clientEventsText = Read-Main 'java/com/uniye/mysticartifacts/client/ClientModEvents.java'
+$modelTextJson = Read-Main 'resources/assets/mysticartifacts/models/item/flag_spear.json'
+$handheldModelText = Read-Main 'resources/assets/mysticartifacts/models/item/flag_spear_handheld.json'
+$thrownModelText = Read-Main 'resources/assets/mysticartifacts/models/item/flag_spear_thrown.json'
+$zhText = Read-Main 'resources/assets/mysticartifacts/lang/zh_cn.json'
+$enText = Read-Main 'resources/assets/mysticartifacts/lang/en_us.json'
+
+# ---- 业务保留 ----
+if ($itemsText -notmatch 'FLAG_SPEAR\s*=\s*ITEMS\.register\("flag_spear"') { throw 'Flag spear is not registered as flag_spear' }
+if ($itemsText -notmatch 'new\s+FlagSpearItem') { throw 'Flag spear does not use FlagSpearItem' }
+if ($creativeTabText -notmatch 'ModItems\.FLAG_SPEAR\.get\(\)') { throw 'Flag spear is missing from the creative tab' }
+if ($itemText -notmatch 'MAX_CHARGE\s*=\s*6') { throw 'Flag spear max charge must stay 6' }
+if ($itemText -notmatch 'THROWN_MARKER_TAG' -or $itemText -notmatch 'markThrown') { throw 'Thrown phantom marker lost' }
+if ($itemText -notmatch 'chargePlayerSpear') { throw 'Recovery charge logic lost' }
+if ($entityText -notmatch 'playerTouch' -or $entityText -notmatch 'this\.getOwner\(\) != player') { throw 'Owner-only recovery lost' }
+if ($entityText -notmatch 'piercedIds' -or $entityText -notmatch 'onHitEntity') { throw 'Piercing throw attack lost' }
+if ($entityText -notmatch 'FlagSpearGroundDuration' -or $entityText -notmatch 'FlagSpearBurstInterval' -or $entityText -notmatch 'FlagSpearBurstRange') {
+    throw 'Flag spear must keep reading existing config values'
 }
-if ($itemsText -notmatch 'new\s+FlagSpearItem') {
-    throw 'Flag spear does not use FlagSpearItem'
+if ($entityText -match 'distanceToSqr\s*\(') { throw 'Planted burst still filters by spherical distance' }
+if ($entityText -notmatch 'getBoundingBox\(\)\.inflate\(range\)') { throw 'Planted burst must use AABB.inflate(range)' }
+if ($entityText -notmatch 'broadcastSwing\(serverLevel,\s*stageId,\s*anyHit\)') {
+    throw 'Planted burst animation is not decoupled from hit result'
 }
-if ($creativeTabText -notmatch 'ModItems\.FLAG_SPEAR\.get\(\)') {
-    throw 'Flag spear is missing from the creative tab'
+if ($entityText -notmatch 'stageId\s*=\s*\(attackCount\s*%\s*FlagSpearSwingTimeline\.MAX_STAGES\)\s*\+\s*1') {
+    throw 'Planted burst must cycle the four visual stages'
 }
-if ($eventText -notmatch 'AttackEntityEvent' -or $eventText -notmatch 'ServerPlayer') {
-    throw 'Flag spear server attack event is missing'
+if ($entityText -notmatch 'DATA_PLANT_NORMAL' -or $entityText -notmatch 'DATA_PLANT_OFFSET' -or $entityText -notmatch 'DATA_PLANTED' -or
+    $entityText -notmatch 'DATA_PLANT_YAW' -or $entityText -notmatch 'DATA_PLANT_TICK' -or
+    $entityText -notmatch 'DATA_ATTACK_STAGE' -or $entityText -notmatch 'DATA_ATTACK_START') {
+    throw 'Planted pose / attack timeline sync data is incomplete'
 }
-if ($eventText -notmatch 'getMainHandItem\(\)' -or $eventText -notmatch 'stack\.is\(ModItems\.FLAG_SPEAR\.get\(\)\)') {
-    throw 'Flag spear event does not check the main-hand item'
+if ($entityText -notmatch 'addAdditionalSaveData' -or $entityText -notmatch 'readAdditionalSaveData' -or
+    $entityText -notmatch 'PlantNormalX' -or $entityText -notmatch 'PlantYaw') {
+    throw 'Planted pose is not persisted to NBT'
 }
+if ($eventText -notmatch 'AttackEntityEvent' -or $eventText -notmatch 'ServerPlayer') { throw 'Flag spear server attack event missing' }
+if ($eventText -notmatch 'getMainHandItem\(\)' -or $eventText -notmatch 'stack\.is\(ModItems\.FLAG_SPEAR\.get\(\)\)') { throw 'Event does not check main hand item' }
 if ($eventText -notmatch 'Config\.FlagSpearBurstRange\s*\*\s*CHARGE_RANGE_MULTIPLIER' -or $eventText -notmatch 'getBoundingBox\(\)\.inflate\(range\)') {
-    throw 'Flag spear event does not use the configured charged search radius'
+    throw 'Charged attack does not use configured AABB range'
 }
-if ($eventText -notmatch 'candidate\s*!=\s*primaryTarget') {
-    throw 'Flag spear event does not exclude the primary target'
+if ($eventText -match 'distanceToSqr\s*\(') { throw 'Charged attack still filters by spherical distance' }
+if ($eventText -notmatch 'candidate\s*!=\s*primaryTarget') { throw 'Charged attack does not exclude the primary target' }
+if ($eventText -notmatch 'ModDamageTypes\.getSource\(player\.level\(\),\s*ModDamageTypes\.SPEAR,\s*player,\s*player\)') { throw 'Wrong spear damage source' }
+if ($eventText -notmatch 'FlagSpearTrailPacket\.send') { throw 'Charged attack does not broadcast swing event' }
+if ($eventText -notmatch 'nextComboStage' -or $eventText -notmatch 'COMBO_RESET_TICKS') { throw 'Charged attack combo reset missing' }
+if ($eventText -notmatch 'int updatedCharge = charge - 1' -or $eventText -notmatch 'setCharge\(stack,\s*updatedCharge\)') { throw 'Charged attack must consume exactly one charge' }
+
+# ---- 网络事件 ----
+if ($packetText -notmatch 'sourceEntityId' -or $packetText -notmatch 'sourceType' -or $packetText -notmatch 'stage' -or
+    $packetText -notmatch 'startGameTime' -or $packetText -notmatch 'duration' -or $packetText -notmatch 'range' -or
+    $packetText -notmatch 'seed' -or $packetText -notmatch 'flags') {
+    throw 'Swing packet fields incomplete'
 }
-if ($eventText -notmatch 'ModDamageTypes\.getSource\(player\.level\(\),\s*ModDamageTypes\.SPEAR,\s*player,\s*player\)') {
-    throw 'Flag spear event does not use the spear damage source'
+if ($packetText -notmatch 'writeLong\(' -or $packetText -notmatch 'writeDouble' -or $packetText -notmatch 'writeFloat') {
+    throw 'Swing packet does not encode timeline data'
 }
-if ($eventText -notmatch 'FlagSpearTrailPacket\.send') {
-    throw 'Flag spear event does not send the trail packet'
+if ($packetText -match 'Vec3\[\]|writeIntArray|writeLongArray') { throw 'Swing packet must not stream trajectories/particles' }
+if ($packetText -notmatch 'DistExecutor' -or $packetText -notmatch 'PacketDistributor\.NEAR') {
+    throw 'Swing packet must route client-side and distribute to nearby clients'
 }
-if ($packetText -notmatch 'writeDouble' -or $packetText -notmatch 'writeFloat' -or $packetText -notmatch 'DistExecutor') {
-    throw 'Flag spear packet does not encode and route client-side safely'
+if ($networkText -notmatch 'FlagSpearTrailPacket\.class') { throw 'Swing packet not registered' }
+if ($handlerText -notmatch 'handleFlagSpearSwing') { throw 'Client handler missing handleFlagSpearSwing' }
+
+# ---- 客户端状态 ----
+if ($stateText -notmatch 'MAX_SWINGS\s*=\s*FlagSpearTrailProfile\.MAX_SWINGS') { throw 'Client swing state must be bounded by profile' }
+if ($stateText -notmatch 'SWINGS\.removeIf' -or $stateText -notmatch 'SWINGS\.clear\(\)') { throw 'Client swing state cleanup missing' }
+if ($stateText -notmatch 'activePlayerSwing') { throw 'Client state must expose active player swing for hand animation' }
+
+# ---- 渲染架构 ----
+if (Test-Path (Join-Path $mainRoot 'java/com/uniye/mysticartifacts/client/flag/FlagSpearSphericalPath.java')) {
+    throw 'Old spherical path class was not removed'
 }
-if ($packetText -notmatch 'PacketDistributor\.NEAR') {
-    throw 'Flag spear packet does not use nearby-client distribution'
+if ($rendererText -notmatch 'AFTER_ENTITIES') { throw 'FX renderer must draw after entities' }
+foreach ($token in @('FlagSpearRenderTypes.slashRed()', 'FlagSpearRenderTypes.slashGold()', 'FlagSpearRenderTypes.slashCore()',
+        'FlagSpearRenderTypes.slashNoise()', 'FlagSpearRenderTypes.rune()', 'FlagSpearRenderTypes.fragment()',
+        'FlagSpearRenderTypes.sparkle()', 'FlagSpearRenderTypes.groundWave()')) {
+    if ($rendererText -notmatch [regex]::Escape($token)) { throw "FX renderer missing layer: $token" }
 }
-if ($networkText -notmatch 'FlagSpearTrailPacket\.class') {
-    throw 'Flag spear packet is not registered'
+if ($rendererText -match 'FlagSpearSphericalPath' -or $rendererText -match 'progress\s*\*\s*Math\.PI\s*\*\s*2') {
+    throw 'FX renderer still references spherical/full-circle trails'
 }
-if ($handlerText -notmatch 'handleFlagSpearTrail') {
-    throw 'Client packet handler does not expose flag spear trail handling'
+if ($rendererText -notmatch 'FlagSpearSwingTimeline\.ribbonWindow' -or $rendererText -notmatch 'ribbonLength') {
+    throw 'Ribbon window must be driven by swing timeline'
 }
-if ($stateText -notmatch 'LIFETIME_TICKS\s*=\s*10L' -or $stateText -notmatch 'MAX_TRAILS\s*=\s*32') {
-    throw 'Flag spear client state limits are missing'
+if ($renderTypesText -notmatch 'ADDITIVE_TRANSPARENCY' -or $renderTypesText -notmatch 'NO_CULL' -or
+    $renderTypesText -notmatch 'RENDERTYPE_ENTITY_CUTOUT_NO_CULL_SHADER' -or
+    $renderTypesText -notmatch 'RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER' -or
+    $renderTypesText -notmatch 'false,\s*false') {
+    throw 'Render types must use nearest sampling, no-cull cutout and explicit additive blend'
 }
-if ($rendererText -notmatch 'AFTER_ENTITIES' -or $rendererText -notmatch 'TRAIL_COUNT') {
-    throw 'Flag spear renderer does not render five trails after entities'
+if ($renderTypesText -notmatch 'translucent\("slash_red"' -or $renderTypesText -notmatch 'additive\("slash_gold"' -or
+    $renderTypesText -notmatch 'additive\("slash_core"' -or $renderTypesText -notmatch 'additive\("slash_noise"') {
+    throw 'Slash layer blend modes do not match spec (red normal, gold/core/noise additive)'
 }
-if ($renderTypesText -notmatch 'NO_DEPTH_TEST' -or $renderTypesText -notmatch 'CullStateShard\(false\)') {
-    throw 'Flag spear render type is not configured for visible emissive trails'
+foreach ($tex in @('entity/flag_spear/pole', 'entity/flag_spear/blade', 'entity/flag_spear/banner',
+        'entity/flag_spear/banner_emissive', 'entity/flag_spear/ribbon', 'effect/flag_spear/slash_red',
+        'effect/flag_spear/slash_gold', 'effect/flag_spear/slash_core', 'effect/flag_spear/slash_noise',
+        'effect/flag_spear/rune_atlas', 'effect/flag_spear/sparkle', 'effect/flag_spear/fragment',
+        'effect/flag_spear/ground_wave', 'effect/flag_spear/energy_line')) {
+    if ($renderTypesText -notmatch [regex]::Escape($tex)) { throw "Render types missing texture binding: $tex" }
 }
-if ($rendererText -notmatch 'color\(255,\s*0,\s*0') {
-    throw 'Flag spear render type is not red'
+
+# ---- 共享模型与动态旗布 ----
+if ($modelText -notmatch 'FlagSpearClothMath\.computeRow' -or $modelText -notmatch 'FlagSpearClothMath\.NEAR_COLUMNS' -or
+    $modelText -notmatch 'FlagSpearClothMath\.NEAR_ROWS') { throw 'Model must use shared procedural cloth mesh' }
+if ($clothMathText -notmatch 'NEAR_COLUMNS\s*=\s*24' -or $clothMathText -notmatch 'NEAR_ROWS\s*=\s*12' -or
+    $clothMathText -notmatch 'MID_COLUMNS\s*=\s*12' -or $clothMathText -notmatch 'MID_ROWS\s*=\s*6' -or
+    $clothMathText -notmatch 'FAR_COLUMNS\s*=\s*6' -or $clothMathText -notmatch 'FAR_ROWS\s*=\s*3') {
+    throw 'Cloth LOD must be 24x12 / 12x6 / 6x3'
 }
-if ($modelText -notmatch 'parent"\s*:\s*"mysticartifacts:item/flag_spear_handheld' -or $modelText -notmatch 'mysticartifacts:thrown' -or $modelText -notmatch 'mysticartifacts:item/flag_spear_thrown') {
-    throw 'Flag spear model does not use vanilla item models for hand and thrown contexts'
+if ($clothMathText -notmatch 'Math\.pow\(u,\s*1\.4D\)' -or $clothMathText -notmatch 'waveB' -or $clothMathText -notmatch 'waveC') {
+    throw 'Cloth wave formula does not match reference math'
 }
-if ($handheldModelText -notmatch 'mysticartifacts:item/weapon_handheld' -or $handheldModelText -notmatch 'mysticartifacts:item/flag_spear_held') {
-    throw 'Flag spear hand model does not use vanilla handheld item rendering'
+foreach ($state in @('IDLE', 'MOVING', 'WINDUP', 'SWEEP', 'REVERSE', 'FINISHER', 'RECOVERY', 'FLYING', 'PLANTED', 'PLANTED_ATTACK')) {
+    if ($clothMathText -notmatch "\b$state\b") { throw "Cloth state missing: $state" }
+}
+if ($clothMathText -match 'Math\.random\(|new Random|nextFloat\(\)') { throw 'Cloth must not use per-frame random phases' }
+if ($modelText -match 'Vec3|new ArrayList|new HashMap') { throw 'Shared model should avoid per-frame allocations' }
+if ($modelText -notmatch 'TEX_ENERGY_LINE|energyLine\(\)' -or $modelText -notmatch 'bannerEmissive\(\)') {
+    throw 'Model missing energy line / emissive banner layer'
+}
+if ($modelText -notmatch 'renderPole' -or $modelText -notmatch 'renderBlades' -or $modelText -notmatch 'renderRibbon') {
+    throw 'Model must split pole, blades and ribbon'
+}
+
+# ---- 物品渲染 ----
+if ($itemClientText -notmatch 'getCustomRenderer' -or $itemClientText -notmatch 'FlagSpearItemRenderer\.instance\(\)') {
+    throw 'Item must install custom renderer through IClientItemExtensions'
+}
+if ($itemClientText -notmatch 'applyForgeHandTransform' -or $itemClientText -notmatch 'return true') {
+    throw 'First-person custom hand transform missing'
+}
+if ($itemRendererText -notmatch 'extends BlockEntityWithoutLevelRenderer' -or
+    $itemRendererText -notmatch 'renderByItem' -or $itemRendererText -notmatch 'FlagSpearModel\.render') {
+    throw 'Item renderer must use BlockEntityWithoutLevelRenderer and shared model'
+}
+if ($itemText -notmatch 'FlagSpearItemClient') { throw 'FlagSpearItem does not install FlagSpearItemClient' }
+
+# ---- 实体渲染 ----
+if ($entityRendererText -notmatch 'extends EntityRenderer<FlagSpearEntity>') { throw 'Entity renderer must extend EntityRenderer' }
+if ($entityRendererText -notmatch 'getPlantPose\(\)' -or $entityRendererText -notmatch 'getPlantHitPos\(\)') {
+    throw 'Entity renderer must rebuild planted pose from synced data'
+}
+if ($entityRendererText -notmatch 'ClothState\.FLYING' -or $entityRendererText -notmatch 'ClothState\.PLANTED' -or
+    $entityRendererText -notmatch 'ClothState\.PLANTED_ATTACK|ClothState\.WINDUP') {
+    throw 'Entity renderer missing flying/planted/planted-attack cloth states'
+}
+if ($entityRendererText -notmatch 'getAttackStage\(\)' -or $entityRendererText -notmatch 'getAttackStart\(\)') {
+    throw 'Planted attack animation must read synced stage/start'
+}
+if ($entityRendererText -match 'cameraOrientation|billboard') { throw 'Planted/held spear must not always face the camera' }
+
+# ---- 注册与模型 ----
+if ($clientEventsText -notmatch 'EntityRenderers\.register\(ModEntities\.FLAG_SPEAR\.get\(\),\s*FlagSpearEntityRenderer::new\)') {
+    throw 'Flag spear entity is not registered with FlagSpearEntityRenderer'
+}
+if ($clientEventsText -match 'ThrownItemRenderer::new\s*\)\s*;?\s*//\s*flag') { throw 'Old flag spear ThrownItemRenderer registration remains' }
+if ($modelTextJson -notmatch 'forge:separate_transforms' -or $modelTextJson -notmatch 'minecraft:item/generated' -or
+    $modelTextJson -notmatch 'mysticartifacts:item/flag_spear"' -or $modelTextJson -notmatch 'mysticartifacts:item/flag_spear_handheld') {
+    throw 'GUI pixel icon / separate transforms model is broken'
+}
+if ($modelTextJson -notmatch 'mysticartifacts:thrown' -or $modelTextJson -notmatch 'mysticartifacts:item/flag_spear_thrown') {
+    throw 'Static thrown fallback model lost'
+}
+if ($handheldModelText -notmatch '"parent"\s*:\s*"minecraft:builtin/entity"' -or $handheldModelText -notmatch 'thirdperson_righthand' -or
+    $handheldModelText -notmatch 'firstperson_righthand' -or $handheldModelText -notmatch 'thirdperson_lefthand' -or
+    $handheldModelText -notmatch 'firstperson_lefthand') {
+    throw 'Held model must use builtin/entity custom renderer with both-hand display transforms'
 }
 if ($thrownModelText -notmatch 'minecraft:item/generated' -or $thrownModelText -notmatch 'mysticartifacts:item/flag_spear_thrown') {
-    throw 'Thrown flag spear model does not use its dedicated 32x texture with vanilla rendering'
+    throw 'Thrown static fallback model is broken'
 }
-if ($clientEventsText -notmatch 'EntityRenderers\.register\(ModEntities\.FLAG_SPEAR\.get\(\),\s*ThrownItemRenderer::new\)') {
-    throw 'Flag spear entity is not registered with the vanilla ThrownItemRenderer'
-}
-if ($itemText -match 'FlagSpearItemRenderer|getCustomRenderer') {
-    throw 'Flag spear item still installs a custom renderer'
-}
-foreach ($texture in @(@('item/flag_spear.png', 16), @('item/flag_spear_held.png', 32), @('item/flag_spear_thrown.png', 32))) {
-    $texturePath = Join-Path $mainRoot ("resources/assets/mysticartifacts/textures/{0}" -f $texture[0])
+
+# ---- 贴图尺寸与内容哈希（原样接入附件，禁止重绘） ----
+$expectedTextures = @(
+    @('item/flag_spear.png', 16, 16, 'e0c7556dcf05fb46ee8164a69e211e8136acab901ea1d5a241f7a87c2dbdb82f'),
+    @('item/flag_spear_held.png', 32, 32, 'eef633fbc6c5b873d0f6ed5e41c506668a4326ae07e22c23bc02a356f8df3ccd'),
+    @('item/flag_spear_thrown.png', 32, 32, '17031034268823099934f35a360640ea8838ad02af154fadeff0c6a44e5662b4'),
+    @('entity/flag_spear/pole.png', 32, 128, 'edfb6c7ece3c44711f230d5cbde671f3c2f4eaee519c10ce1e4ca0ace64de17d'),
+    @('entity/flag_spear/blade.png', 64, 64, '4e69ad07248110f6144652cb8772a637740e724d842919d8a872f2879c022046'),
+    @('entity/flag_spear/banner.png', 128, 80, '288f19e0eae4628af36eb63296509324406211a60ce85dffae9621d2601d8731'),
+    @('entity/flag_spear/banner_emissive.png', 128, 80, '5ac7fb0c061db20b293ce118072945d199ca29168c371e4cadc5077331191f5f'),
+    @('entity/flag_spear/ribbon.png', 64, 16, 'df4da2dc89512b604f2f5909d459d4f7a35c4bfe4e774e8916d31d1ae710f77b'),
+    @('effect/flag_spear/slash_red.png', 256, 64, '7ae24f1bdc8cbca6f1df45dc486eae6a55fc54ea452f00ad29a1eb4fe9e1776d'),
+    @('effect/flag_spear/slash_gold.png', 256, 64, 'de4a228331ede18f07e84ae2ac7e91b1e06e30783c769384aa8f08c3b4ac0b19'),
+    @('effect/flag_spear/slash_core.png', 256, 32, 'be038db110f42973537528c67104fdc96289ebe8515ce1c8cc9fcb88300f6a7c'),
+    @('effect/flag_spear/slash_noise.png', 128, 128, '450cc88fb8bd045b6a48dce430a0595c120a3d8f32568b6e22b5f60d1dcd03e5'),
+    @('effect/flag_spear/rune_atlas.png', 128, 128, '57916fce1c6a4fbce1633fdc0a09d5bfa4701ac8277dc8b8484f369670c4c5c9'),
+    @('effect/flag_spear/sparkle.png', 32, 32, 'f64261882a9a28cdcb2d24452d75b31d413b70c3f58e459bb058de08c5caae33'),
+    @('effect/flag_spear/fragment.png', 64, 64, '66375c20a6799b8406dce91e40048a5a94401d791f7d1aa7cbed8e35ac6ded3b'),
+    @('effect/flag_spear/ground_wave.png', 128, 32, 'ce8f238342ff9c0e687e73e0d06ed469c4b006e802acda693a1b82ae422b3e8b'),
+    @('effect/flag_spear/energy_line.png', 32, 128, '9cb4bbfacf19f1c8e271ef0079c28aca0016e0653402e47ecd92238a89717302')
+)
+foreach ($entry in $expectedTextures) {
+    $texturePath = Join-Path $mainRoot ("resources/assets/mysticartifacts/textures/{0}" -f $entry[0])
+    if (-not (Test-Path $texturePath)) { throw "Missing flag spear texture: $($entry[0])" }
     $bytes = [System.IO.File]::ReadAllBytes($texturePath)
     $width = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($bytes, 16))
     $height = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($bytes, 20))
-    if ($width -ne $texture[1] -or $height -ne $texture[1]) {
-        throw "Flag spear texture $($texture[0]) must be $($texture[1])x$($texture[1])"
+    if ($width -ne $entry[1] -or $height -ne $entry[2]) {
+        throw "Flag spear texture $($entry[0]) must be $($entry[1])x$($entry[2]), got ${width}x${height}"
     }
+    $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $texturePath).Hash.ToLowerInvariant()
+    if ($sha -ne $entry[3]) { throw "Flag spear texture modified/replaced: $($entry[0])" }
 }
-if ($zhText -notmatch 'item\.mysticartifacts\.flag_spear.*旗枪') {
-    throw 'Missing Chinese flag spear translation'
-}
-if ($enText -notmatch 'item\.mysticartifacts\.flag_spear.*Flag Spear') {
-    throw 'Missing English flag spear translation'
-}
+if ($zhText -notmatch 'item\.mysticartifacts\.flag_spear.*旗枪') { throw 'Missing Chinese flag spear translation' }
+if ($enText -notmatch 'item\.mysticartifacts\.flag_spear.*Flag Spear') { throw 'Missing English flag spear translation' }
 
 Write-Output 'flag spear contract: PASS'

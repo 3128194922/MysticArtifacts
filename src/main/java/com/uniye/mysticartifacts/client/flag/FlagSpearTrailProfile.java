@@ -1,40 +1,59 @@
 package com.uniye.mysticartifacts.client.flag;
 
+import com.uniye.mysticartifacts.client.flag.FlagSpearSwingTimeline.Stage;
+
+/** 旗枪攻击特效与网格配置（纯常量与纯函数，便于契约测试与性能调优）。 */
 public final class FlagSpearTrailProfile {
-    public static final int TRAIL_COUNT = 5;
-    public static final int SAMPLES_PER_TRAIL = 24;
-    public static final double RADIUS = 5.0D;
-    public static final double MOVING_TRAIL_LENGTH = 0.42D;
+    /** 客户端同时存在的挥舞事件上限，超出丢弃最旧。 */
+    public static final int MAX_SWINGS = 24;
+    /** 单个 Ribbon 沿弧长的采样段数。 */
+    public static final int RIBBON_SAMPLES = 28;
+    /** 白金核心相对赤红层的宽度比例（宽度减半）。 */
+    public static final float CORE_WIDTH_RATIO = 0.5F;
+    /** 赤红/鎏金 Ribbon 占整个挥舞弧长的比例。 */
+    public static final float RIBBON_LENGTH = 0.58F;
+    /** 终结重击 Ribbon 更长更宽。 */
+    public static final float FINISHER_RIBBON_LENGTH = 0.84F;
+    /** 弧面内缘占外缘半径的比例。 */
+    public static final float INNER_RADIUS_RATIO = 0.34F;
+    /** 终结重击/上挑时内缘更靠外，形成更锐利的弧面。 */
+    public static final float RISING_INNER_RATIO = 0.52F;
+    /** 外缘略微超出实际伤害范围。 */
+    public static final float OUTER_OVERSHOOT = 1.06F;
+    /** 终结重击沿外弧的符文数量（8~14）。 */
+    public static final int FINISHER_RUNES = 12;
+    /** 终结重击外缘符号起始出现进度。 */
+    public static final float RUNE_START_PROGRESS = 0.36F;
+    /** 碎片数量。 */
+    public static final int FRAGMENT_COUNT = 14;
+    /** 距离分级：近距完整细节，中距降级，远距只保留主层。 */
+    public static final double NEAR_DISTANCE_SQR = 16.0D * 16.0D;
+    public static final double MID_DISTANCE_SQR = 32.0D * 32.0D;
+    public static final double FAR_DISTANCE_SQR = 56.0D * 56.0D;
+    /** 超过该距离不再绘制。 */
+    public static final double CULL_DISTANCE_SQR = 64.0D * 64.0D;
+    /** 事件结束后保留的余辉 tick。 */
+    public static final float FX_LIFETIME_MARGIN = 14.0F;
 
     private FlagSpearTrailProfile() {
     }
 
-    public static double radiusAt(int sample) {
-        if (sample < 0 || sample >= SAMPLES_PER_TRAIL) {
-            throw new IndexOutOfBoundsException("sample=" + sample);
-        }
-        return RADIUS;
+    public static float ribbonLength(Stage stage) {
+        return stage == Stage.FINISHER ? FINISHER_RIBBON_LENGTH : RIBBON_LENGTH;
     }
 
-    public static double phaseFor(int trail) {
-        if (trail < 0 || trail >= TRAIL_COUNT) {
-            throw new IndexOutOfBoundsException("trail=" + trail);
-        }
-        return Math.PI * 2.0D * trail / TRAIL_COUNT;
+    public static float innerRadiusRatio(Stage stage) {
+        return stage == Stage.RISING_SLASH ? RISING_INNER_RATIO : INNER_RADIUS_RATIO;
     }
 
-    public static double verticalWave(int trail, int sample, long age) {
-        double progress = sample / (double) (SAMPLES_PER_TRAIL - 1);
-        return Math.sin(progress * Math.PI * 4.0D + trail * 0.93D + age * 0.42D)
-                * (0.24D + trail * 0.025D);
+    public static double radiusAt(float range) {
+        return Math.max(0.5D, range);
     }
 
-    public static double halfWidth(int trail, int sample, long age) {
-        return halfWidth(trail, sample, (double) age);
-    }
-
-    public static double halfWidth(int trail, int sample, double age) {
-        double progress = sample / (double) (SAMPLES_PER_TRAIL - 1);
-        return 0.10D + 0.035D * Math.sin(progress * Math.PI * 2.0D + trail * 0.7D + age * 0.2D);
+    /** 按距离选择 Ribbon 采样数。 */
+    public static int samplesForDistance(double distanceSqr) {
+        if (distanceSqr <= NEAR_DISTANCE_SQR) return RIBBON_SAMPLES;
+        if (distanceSqr <= MID_DISTANCE_SQR) return RIBBON_SAMPLES / 2;
+        return 8;
     }
 }

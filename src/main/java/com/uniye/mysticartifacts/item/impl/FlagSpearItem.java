@@ -151,11 +151,6 @@ public class FlagSpearItem extends SwordItem {
 
     @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-        consumer.accept(new IClientItemExtensions() {
-            @Override
-            public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
-                return HumanoidModel.ArmPose.ITEM;
-            }
-        });
+        consumer.accept(new com.uniye.mysticartifacts.client.flag.FlagSpearItemClient());
     }
 }

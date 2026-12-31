@@ -53,14 +53,14 @@ foreach ($model in @($deathModel, $flagModel, $katanaModel, $katanaOpenModel)) {
     }
 }
 Assert-WeaponTextures $deathModel.base $deathModel.perspectives.gui 'death_scythe' 64
-Assert-WeaponTextures $flagHandheldModel $flagModel.perspectives.gui 'flag_spear' 32
+if ($flagHandheldModel.parent -ne 'minecraft:builtin/entity' -or $flagModel.perspectives.gui.textures.layer0 -ne 'mysticartifacts:item/flag_spear') { throw 'Flag spear must use builtin/entity custom renderer with vanilla pixel GUI icon' }
 Assert-WeaponTextures $katanaModel.base $katanaSheathedGui 'katana_sheathed' 32
 Assert-WeaponTextures $katanaOpenModel.base $katanaOpenModel.perspectives.gui 'katana' 32
 
 $flagEvents = Get-Content -Raw (Join-Path $repoRoot 'src/main/java/com/uniye/mysticartifacts/client/ClientModEvents.java')
 $thrownPredicate = $flagModel.overrides[0].predicate.PSObject.Properties['mysticartifacts:thrown']
-if ($flagModel.base.parent -ne 'mysticartifacts:item/flag_spear_handheld' -or $null -eq $thrownPredicate -or $thrownPredicate.Value -ne 1 -or $flagModel.overrides[0].model -ne 'mysticartifacts:item/flag_spear_thrown' -or $flagThrownModel.parent -ne 'minecraft:item/generated' -or $flagEvents -notmatch 'ThrownItemRenderer::new') {
-    throw 'Flag spear does not use vanilla item models and ThrownItemRenderer'
+if ($flagModel.base.parent -ne 'mysticartifacts:item/flag_spear_handheld' -or $null -eq $thrownPredicate -or $thrownPredicate.Value -ne 1 -or $flagModel.overrides[0].model -ne 'mysticartifacts:item/flag_spear_thrown' -or $flagThrownModel.parent -ne 'minecraft:item/generated' -or $flagEvents -notmatch 'FlagSpearEntityRenderer::new') {
+    throw 'Flag spear does not use vanilla models and custom FlagSpearEntityRenderer'
 }
 
 $openPredicate = $katanaModel.overrides[0].predicate.PSObject.Properties['mysticartifacts:open']

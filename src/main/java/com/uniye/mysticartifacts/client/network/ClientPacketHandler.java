@@ -50,8 +50,11 @@ public class ClientPacketHandler {
         }
     }
 
-    public static void handleFlagSpearTrail(Vec3 center, float yaw, long seed) {
-        FlagSpearClientState.accept(center, yaw, seed);
+    public static void handleFlagSpearSwing(int sourceEntityId, byte sourceType, int stage, byte flags,
+                                            double x, double y, double z, float yaw, float pitch,
+                                            float range, int duration, long startGameTime, long seed) {
+        FlagSpearClientState.acceptSwing(sourceEntityId, sourceType, stage, flags,
+                x, y, z, yaw, pitch, range, duration, startGameTime, seed);
     }
 
     /**

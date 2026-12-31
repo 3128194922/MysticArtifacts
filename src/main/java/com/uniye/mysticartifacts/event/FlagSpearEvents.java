@@ -2,10 +2,13 @@ package com.uniye.mysticartifacts.event;
 
 import com.uniye.mysticartifacts.Config;
 import com.uniye.mysticartifacts.MysticArtifacts;
+import com.uniye.mysticartifacts.client.flag.FlagSpearSwingTimeline;
+import com.uniye.mysticartifacts.client.flag.FlagSpearSwingTimeline.Stage;
 import com.uniye.mysticartifacts.init.ModDamageTypes;
 import com.uniye.mysticartifacts.init.ModItems;
 import com.uniye.mysticartifacts.init.ModSounds;
 import com.uniye.mysticartifacts.item.impl.FlagSpearItem;
+import com.uniye.mysticartifacts.network.FlagSpearChargeSyncPacket;
 import com.uniye.mysticartifacts.network.FlagSpearTrailPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,11 +29,14 @@ import java.util.List;
 
 /**
  * 旗枪充能攻击：持有充能时左键攻击触发范围爆发（与插地爆发同款），
- * 范围为插地爆发的两倍，每次触发消耗 1 层充能。
+ * 范围为插地爆发的两倍，每次有效充能攻击消耗 1 层并推进四段挥舞序列。
+ * 范围判定使用玩家 AABB.inflate(range)，不再附加球形距离过滤；主目标仍由原版近战处理。
  */
 @Mod.EventBusSubscriber(modid = MysticArtifacts.MODID)
 public final class FlagSpearEvents {
     private static final double CHARGE_RANGE_MULTIPLIER = 2.0D;
+    private static final String NBT_LAST_SWING_TICK = "FlagSpearLastSwingTick";
+    private static final String NBT_LAST_SWING_STAGE = "FlagSpearLastSwingStage";
 
     private FlagSpearEvents() {
     }
@@ -46,25 +52,52 @@ public final class FlagSpearEvents {
         int charge = FlagSpearItem.getCharge(stack);
         if (charge <= 0) return;
 
-        FlagSpearItem.setCharge(stack, charge - 1);
+        int updatedCharge = charge - 1;
+        FlagSpearItem.setCharge(stack, updatedCharge);
+        // 立即回传充能层数，让客户端握持余辉/纹章呼吸随消耗即时变化
+        FlagSpearChargeSyncPacket.send(player, player.getInventory().selected, updatedCharge, FlagSpearItem.MAX_CHARGE);
+
+        long gameTime = player.level().getGameTime();
+        int stageId = nextStage(player, gameTime);
+        Stage stage = FlagSpearSwingTimeline.stageById(stageId);
+        if (stage == null) return;
 
         double range = Config.FlagSpearBurstRange * CHARGE_RANGE_MULTIPLIER;
         float damage = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        Vec3 center = player.position();
         AABB searchArea = player.getBoundingBox().inflate(range);
         List<LivingEntity> candidates = player.level().getEntitiesOfClass(
                 LivingEntity.class,
                 searchArea,
                 candidate -> isValidCandidate(player, primaryTarget, candidate)
-                        && player.distanceToSqr(candidate) <= range * range
         );
 
         DamageSource source = ModDamageTypes.getSource(player.level(), ModDamageTypes.SPEAR, player, player);
+        boolean anyHit = false;
         for (LivingEntity candidate : candidates) {
-            candidate.hurt(source, damage);
+            if (candidate.hurt(source, damage)) {
+                anyHit = true;
+            }
         }
 
         if (player.level() instanceof ServerLevel serverLevel) {
+            Vec3 origin = player.position().add(0.0D, player.getBbHeight() * 0.55D, 0.0D);
+            byte flags = (byte) (FlagSpearTrailPacket.FLAG_CHARGED
+                    | FlagSpearTrailPacket.FLAG_HIT
+                    | (anyHit ? 0 : FlagSpearTrailPacket.FLAG_QUIET));
+            FlagSpearTrailPacket.send(
+                    serverLevel,
+                    player.getId(),
+                    FlagSpearTrailPacket.SOURCE_PLAYER,
+                    stageId,
+                    flags,
+                    origin,
+                    player.getYRot(),
+                    player.getXRot(),
+                    (float) range,
+                    stage.totalTicks(),
+                    gameTime,
+                    player.getRandom().nextLong()
+            );
             serverLevel.playSound(
                     null,
                     player.getX(),
@@ -75,9 +108,25 @@ public final class FlagSpearEvents {
                     0.9F,
                     1.0F
             );
-            Vec3 trailCenter = center.add(0.0D, player.getBbHeight() * 0.5D, 0.0D);
-            FlagSpearTrailPacket.send(serverLevel, trailCenter, player.getYRot(), player.getRandom().nextLong());
         }
+    }
+
+    /** 按有效充能攻击次数推进四段循环；连续攻击中断超过阈值后重置为第一段。 */
+    private static int nextStage(ServerPlayer player, long gameTime) {
+        var data = player.getPersistentData();
+        boolean hasHistory = data.contains(NBT_LAST_SWING_TICK);
+        long previousTick = data.getLong(NBT_LAST_SWING_TICK);
+        int previousStage = data.getInt(NBT_LAST_SWING_STAGE);
+        int next;
+        if (!hasHistory) {
+            next = 1;
+        } else {
+            next = FlagSpearSwingTimeline.nextComboStage(previousStage,
+                    gameTime - previousTick, FlagSpearSwingTimeline.COMBO_RESET_TICKS);
+        }
+        data.putLong(NBT_LAST_SWING_TICK, gameTime);
+        data.putInt(NBT_LAST_SWING_STAGE, next);
+        return next;
     }
 
     private static boolean isValidCandidate(Player player, LivingEntity primaryTarget, LivingEntity candidate) {

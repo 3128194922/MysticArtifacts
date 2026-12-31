@@ -5,6 +5,7 @@ import static com.uniye.mysticartifacts.MysticArtifacts.MODID;
 import com.uniye.mysticartifacts.MysticArtifacts;
 import com.uniye.mysticartifacts.client.event.SurvivalJadeClientHandler;
 import com.uniye.mysticartifacts.client.render.*;
+import com.uniye.mysticartifacts.client.flag.FlagSpearEntityRenderer;
 import com.uniye.mysticartifacts.init.ModEntities;
 import com.uniye.mysticartifacts.init.ModItems;
 import com.uniye.mysticartifacts.item.impl.DreamCatcherItem;
@@ -56,7 +57,7 @@ public final class ClientModEvents {
         EntityRenderers.register(ModEntities.TNT_ARROW.get(), ctx -> new ModArrowRenderer(ctx, "tnt_arrow"));
         EntityRenderers.register(ModEntities.ENDER_KUNAI.get(), ctx -> new ModArrowRenderer(ctx, "kunai"));
         EntityRenderers.register(ModEntities.POKER_CARD.get(), PokerCardRenderer::new);
-        EntityRenderers.register(ModEntities.FLAG_SPEAR.get(), ThrownItemRenderer::new);
+        EntityRenderers.register(ModEntities.FLAG_SPEAR.get(), FlagSpearEntityRenderer::new);
 
         EntityRenderers.register(ModEntities.TWO_DRAGONS_PLAY_BALL.get(), TwoDragonsPlayBallRenderer::new);
         EntityRenderers.register(ModEntities.TWO_DRAGONS_FAN.get(), TwoDragonsFanRenderer::new);
