@@ -31,8 +31,15 @@ if ($ghostRenderer -notmatch 'renderBody' -or
     $ghostRenderer -notmatch 'TRAIL_FAR_OFFSET = 0\.65F') {
     $failures.Add('katana ghost wave renderer lacks the textured body, glow and short trail layers')
 }
-if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'main/resources/assets/mysticartifacts/sounds/katana_slash.ogg'))) {
+$slashOgg = Join-Path $projectRoot 'main/resources/assets/mysticartifacts/sounds/katana_slash.ogg'
+if (-not (Test-Path -LiteralPath $slashOgg)) {
     $failures.Add('katana slash sound asset is missing')
+}
+else {
+    $slashHash = (Get-FileHash -LiteralPath $slashOgg -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($slashHash -ne '9cfbcc5d6d7ac27546289977eec4f891d25efe6d565f8df17fc21767f6902c5d') {
+        $failures.Add('katana slash sound asset does not match the provided Pressure mix ogg')
+    }
 }
 
 if ($failures.Count -gt 0) {
