@@ -32,6 +32,8 @@ public final class KatanaGhostWaveGeometryTest {
         testStandingOnGroundSpawnClear();
         testSpawnClearanceAgainstWallAndGround();
         testSpawnClearanceUpDownAndSlopes();
+        testCoreBlockingIgnoresTerrainWingGraze();
+        testCoreBlockingStopsAtWallsAndObstacles();
         testTextureContourConsistency();
         System.out.println("PASS: Katana ghost wave geometry and sweep collision tests");
     }
@@ -410,6 +412,116 @@ public final class KatanaGhostWaveGeometryTest {
                         List.of(ground, ceiling)),
                 "ceiling resolved spawn must be clear");
     }
+    private static void testCoreBlockingIgnoresTerrainWingGraze() {
+        KatanaGhostWaveGeometry.Bounds ground = new KatanaGhostWaveGeometry.Bounds(-16, -1, -16, 16, 0, 32);
+        KatanaGhostWaveGeometry.Bounds ceiling3 = new KatanaGhostWaveGeometry.Bounds(-16, 3, -16, 16, 4, 32);
+        List<KatanaGhostWaveGeometry.Bounds> room = List.of(ground, ceiling3);
+        // 3 格高室内水平发射：完整月牙上尖会擦到天花板，但核心畅通，首个 tick 不应被阻挡
+        for (float roll : new float[]{0.0F, 20.0F, -20.0F, 35.0F, -35.0F}) {
+            KatanaGhostWaveGeometry.Orientation o = orientation(0.0F, 0.0F, 1.0F, roll);
+            KatanaGhostWaveGeometry.Bounds swept = KatanaGhostWaveGeometry.coreSweptBounds(
+                    0.0D, 1.62D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D, 0.0D, 2.5D);
+            List<KatanaGhostWaveGeometry.Bounds> boxes = new ArrayList<>();
+            for (KatanaGhostWaveGeometry.Bounds roomBox : room) {
+                if (swept.intersects(roomBox)) {
+                    boxes.add(roomBox);
+                }
+            }
+            float hit = KatanaGhostWaveGeometry.sweepCoreVsBoxes(
+                    0.0D, 1.62D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D, 0.0D, 2.5D, room);
+            check(!Float.isFinite(hit), "3-high room horizontal fire must not be blocked by ceiling graze, roll="
+                    + roll + " hit=" + hit);
+            if (roll == 0.0F) {
+                check(KatanaGhostWaveGeometry.overlapsBoxes(0.0D, 1.62D, 0.0D, o, room),
+                        "roll=0 full crescent still overlaps ceiling in 3-high room");
+            }
+        }
+
+        // 俯射地面目标：翼缘先扫地不再终止剑气，逐 tick 模拟确认目标先被完整月牙命中、核心之后才可能撞地
+        double[] distances = {2.0D, 3.0D, 5.0D, 8.0D};
+        for (double distance : distances) {
+            double eyeY = 1.62D;
+            double targetY = 0.45D;
+            double dx = 0.0D;
+            double dy = targetY - eyeY;
+            double dz = distance;
+            double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            double lx = dx / len;
+            double ly = dy / len;
+            double lz = dz / len;
+            for (float roll : new float[]{0.0F, 35.0F, -35.0F}) {
+                KatanaGhostWaveGeometry.Orientation o = orientation((float) lx, (float) ly, (float) lz, roll);
+                KatanaGhostWaveGeometry.Bounds pig = new KatanaGhostWaveGeometry.Bounds(
+                        0.1D, 0.0D, distance - 0.4D, 0.9D, 0.9D, distance + 0.4D);
+                double px = 0.5D;
+                double py = eyeY;
+                double pz = 0.5D;
+                double mx = lx * 2.5D;
+                double my = ly * 2.5D;
+                double mz = lz * 2.5D;
+                boolean hitTarget = false;
+                boolean blockedFirst = false;
+                for (int tick = 0; tick < 16 && !hitTarget && !blockedFirst; tick++) {
+                    float coreBlock = KatanaGhostWaveGeometry.sweepCoreVsBoxes(
+                            px, py, pz, lx, ly, lz, mx, my, mz, List.of(ground));
+                    float targetT = KatanaGhostWaveGeometry.sweepSegmentsVsBox(
+                            px, py, pz, o, mx, my, mz, pig);
+                    if (Float.isFinite(targetT) && targetT < coreBlock) {
+                        hitTarget = true;
+                    } else if (coreBlock <= 1.0F) {
+                        blockedFirst = true;
+                    } else {
+                        px += mx;
+                        py += my;
+                        pz += mz;
+                    }
+                }
+                check(hitTarget && !blockedFirst, "ground target " + distance + " must be hit before core ground block, roll="
+                        + roll + " hit=" + hitTarget + " blocked=" + blockedFirst);
+            }
+        }
+        // 明确俯射时核心最终仍会撞地（不是永远穿地）
+        double pitchRad = Math.toRadians(-30.0D);
+        double ly = Math.sin(pitchRad);
+        double lz = Math.cos(pitchRad);
+        float groundHit = KatanaGhostWaveGeometry.sweepCoreVsBoxes(
+                0.0D, 1.62D, 0.0D, 0.0D, ly, lz, 0.0D, ly * 2.5D, lz * 2.5D, List.of(ground));
+        if (Float.isFinite(groundHit)) {
+            check(groundHit > 0.35F, "downward core should travel a reasonable distance before ground, got " + groundHit);
+        }
+    }
+
+    private static void testCoreBlockingStopsAtWallsAndObstacles() {
+        KatanaGhostWaveGeometry.Bounds wall = new KatanaGhostWaveGeometry.Bounds(-5, 0, 2.0, 5, 4, 3.0);
+        float wallHit = KatanaGhostWaveGeometry.sweepCoreVsBox(
+                0.0D, 1.62D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D, 0.0D, 2.5D, wall);
+        check(finiteInUnit(wallHit) && wallHit > 0.0F,
+                "full wall ahead must stop the core, got " + wallHit);
+        float expected = (float) ((2.0D - KatanaGhostWaveGeometry.CORE_FORWARD_OFFSET
+                - KatanaGhostWaveGeometry.CORE_RADIUS) / 2.5D);
+        checkNear(expected, wallHit, 1.0E-3F, "wall core hit time");
+
+        KatanaGhostWaveGeometry.Bounds fence = new KatanaGhostWaveGeometry.Bounds(-0.2, 0, 2.0, 0.2, 1.5, 2.2);
+        float fenceHit = KatanaGhostWaveGeometry.sweepCoreVsBox(
+                0.0D, 1.62D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D, 0.0D, 2.5D, fence);
+        check(finiteInUnit(fenceHit), "1.5-high fence should block the core, got " + fenceHit);
+
+        KatanaGhostWaveGeometry.Bounds slab = new KatanaGhostWaveGeometry.Bounds(-2, 0, 2.0, 2, 0.5, 3.0);
+        float slabHit = KatanaGhostWaveGeometry.sweepCoreVsBox(
+                0.0D, 1.62D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D, 0.0D, 2.5D, slab);
+        check(!Float.isFinite(slabHit), "wave at eye level may pass over a low slab, got " + slabHit);
+
+        // 与旧契约一致的浮空高位小墙：仅月牙上翼会擦到，核心畅通，不再让整道剑气消散
+        KatanaGhostWaveGeometry.Bounds wingOnly = box(0.0, 1.45, 2.1, 0.50, 0.35, 0.10);
+        float wingCoreHit = KatanaGhostWaveGeometry.sweepCoreVsBox(
+                0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D, 0.0D, 4.0D, wingOnly);
+        check(!Float.isFinite(wingCoreHit), "wing-only obstacle above core must not stop the wave, got " + wingCoreHit);
+
+        float insideHit = KatanaGhostWaveGeometry.sweepCoreVsBox(
+                0.0D, 1.62D, 1.5D, 0.0D, 0.0D, 1.0D, 0.0D, 0.0D, 2.5D, wall);
+        check(insideHit == 0.0F, "core spawning inside wall must hit at t=0, got " + insideHit);
+    }
+
     // ---- helpers ----
 
     private static KatanaGhostWaveGeometry.Orientation orientation(float fx, float fy, float fz, float roll) {

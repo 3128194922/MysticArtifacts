@@ -30,6 +30,15 @@ public final class KatanaGhostWaveGeometry {
     public static final float HALF_WIDTH = WIDTH * 0.5F;
     public static final float HALF_HEIGHT = HEIGHT * 0.5F;
     public static final float HALF_THICKNESS = THICKNESS * 0.5F;
+    /**
+     * 方块阻挡核心半径：只用月牙中心偏前的小球体判定是否撞到墙/障碍。
+     * 月牙整体宽 3.2 格且随飞行方向倾斜，翼缘在俯射/贴地/低顶棚场景会先擦到方块；
+     * 若整道月牙碰到任意方块就停止，剑气会刚生成即消散。核心判定允许翼缘视觉擦过地面/天花板，
+     * 但前方被核心撞到的墙体/障碍仍会终止剑气（伤害仍使用完整月牙体积）。
+     */
+    public static final float CORE_RADIUS = 0.22F;
+    /** 核心球心沿飞行方向相对月牙中心的偏移，贴近月牙凸刃以保持撞墙位置直观。 */
+    public static final float CORE_FORWARD_OFFSET = 0.45F;
 
     private static final float SAT_EPSILON = 1.0E-4F;
 
@@ -414,6 +423,113 @@ public final class KatanaGhostWaveGeometry {
      * 计算整道月牙与多个 AABB（方块 VoxelShape 拆出的碰撞盒）的最早碰撞参数。
      * 每个分段只构造一次世界坐标几何，再依次与该 tick 扫掠范围内的所有盒子求交。
      */
+    /** 核心球体从起点扫掠到终点覆盖的世界包围盒，用于按需收集附近方块。 */
+    public static Bounds coreSweptBounds(double ox, double oy, double oz,
+                                         double dirX, double dirY, double dirZ,
+                                         double mx, double my, double mz) {
+        double length = Math.sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ);
+        double fx = 0.0D;
+        double fy = 0.0D;
+        double fz = 1.0D;
+        if (length > 1.0E-6D && Double.isFinite(length)) {
+            fx = dirX / length;
+            fy = dirY / length;
+            fz = dirZ / length;
+        }
+        double sx = ox + fx * CORE_FORWARD_OFFSET;
+        double sy = oy + fy * CORE_FORWARD_OFFSET;
+        double sz = oz + fz * CORE_FORWARD_OFFSET;
+        double ex = sx + mx;
+        double ey = sy + my;
+        double ez = sz + mz;
+        double r = CORE_RADIUS;
+        return new Bounds(
+                Math.min(sx, ex) - r, Math.min(sy, ey) - r, Math.min(sz, ez) - r,
+                Math.max(sx, ex) + r, Math.max(sy, ey) + r, Math.max(sz, ez) + r);
+    }
+
+    /** 核心球体沿位移 motion 扫掠单个方块盒的最早命中参数 t∈[0,1]；无碰撞返回正无穷。 */
+    public static float sweepCoreVsBox(double ox, double oy, double oz,
+                                       double dirX, double dirY, double dirZ,
+                                       double mx, double my, double mz, Bounds box) {
+        if (box == null) {
+            return Float.POSITIVE_INFINITY;
+        }
+        double length = Math.sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ);
+        double fx = 0.0D;
+        double fy = 0.0D;
+        double fz = 1.0D;
+        if (length > 1.0E-6D && Double.isFinite(length)) {
+            fx = dirX / length;
+            fy = dirY / length;
+            fz = dirZ / length;
+        }
+        double sx = ox + fx * CORE_FORWARD_OFFSET;
+        double sy = oy + fy * CORE_FORWARD_OFFSET;
+        double sz = oz + fz * CORE_FORWARD_OFFSET;
+        double r = CORE_RADIUS;
+        double minX = box.minX - r;
+        double minY = box.minY - r;
+        double minZ = box.minZ - r;
+        double maxX = box.maxX + r;
+        double maxY = box.maxY + r;
+        double maxZ = box.maxZ + r;
+        double tMin = 0.0D;
+        double tMax = 1.0D;
+        // 逐轴 slab 求交；起点已膨胀盒内时 tMin 保持 0，表示首 tick 即被阻挡。
+        double[] starts = {sx, sy, sz};
+        double[] motions = {mx, my, mz};
+        double[] mins = {minX, minY, minZ};
+        double[] maxs = {maxX, maxY, maxZ};
+        for (int axis = 0; axis < 3; axis++) {
+            double start = starts[axis];
+            double motion = motions[axis];
+            if (Math.abs(motion) <= 1.0E-9D) {
+                if (start < mins[axis] || start > maxs[axis]) {
+                    return Float.POSITIVE_INFINITY;
+                }
+                continue;
+            }
+            double t1 = (mins[axis] - start) / motion;
+            double t2 = (maxs[axis] - start) / motion;
+            if (t1 > t2) {
+                double swap = t1;
+                t1 = t2;
+                t2 = swap;
+            }
+            if (t1 > tMin) {
+                tMin = t1;
+            }
+            if (t2 < tMax) {
+                tMax = t2;
+            }
+            if (tMin > tMax) {
+                return Float.POSITIVE_INFINITY;
+            }
+        }
+        return (float) tMin;
+    }
+
+    /** 核心球体扫掠一组方块盒的最早命中参数；全部未命中返回正无穷。 */
+    public static float sweepCoreVsBoxes(double ox, double oy, double oz,
+                                         double dirX, double dirY, double dirZ,
+                                         double mx, double my, double mz, List<Bounds> boxes) {
+        if (boxes == null || boxes.isEmpty()) {
+            return Float.POSITIVE_INFINITY;
+        }
+        float best = Float.POSITIVE_INFINITY;
+        for (int index = 0; index < boxes.size(); index++) {
+            float hit = sweepCoreVsBox(ox, oy, oz, dirX, dirY, dirZ, mx, my, mz, boxes.get(index));
+            if (hit < best) {
+                best = hit;
+                if (best <= 0.0F) {
+                    return 0.0F;
+                }
+            }
+        }
+        return best;
+    }
+
     public static float sweepSegmentsVsBoxes(double ox, double oy, double oz, Orientation orientation,
                                              double mx, double my, double mz, List<Bounds> boxes) {
         if (boxes == null || boxes.isEmpty()) {

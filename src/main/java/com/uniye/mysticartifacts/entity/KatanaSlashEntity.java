@@ -394,7 +394,7 @@ public class KatanaSlashEntity extends Projectile {
 
         float blockHitT = Float.POSITIVE_INFINITY;
         if (this.getOwner() instanceof Player player && this.level() instanceof ServerLevel serverLevel) {
-            blockHitT = findEarliestBlockHit(serverLevel, origin, orientation, motion);
+            blockHitT = findEarliestBlockHit(serverLevel, origin, motion);
             damageGhostTargets(player, origin, orientation, motion, blockHitT);
         }
 
@@ -473,17 +473,23 @@ public class KatanaSlashEntity extends Projectile {
         }
     }
 
-    /** 使用方块真实碰撞 VoxelShape 的 AABB 分解，计算整道月牙本 tick 最早撞墙时间。 */
-    private float findEarliestBlockHit(ServerLevel serverLevel, Vec3 origin,
-                                       KatanaGhostWaveGeometry.Orientation orientation, Vec3 motion) {
-        KatanaGhostWaveGeometry.Bounds swept = KatanaGhostWaveGeometry.sweptBounds(
-                origin.x, origin.y, origin.z, orientation, motion.x, motion.y, motion.z);
+    /**
+     * 使用方块真实碰撞 VoxelShape 的 AABB 分解，计算月牙前方核心本 tick 最早撞墙时间。
+     * 只判定核心球体是否被阻挡：3.2 格宽的月牙翼缘在俯射/贴地或低顶棚时擦到地面/天花板，
+     * 不再让整道剑气刚生成就消散；实体伤害仍使用完整月牙体积与同一 blockHitT 作为先后边界。
+     */
+    private float findEarliestBlockHit(ServerLevel serverLevel, Vec3 origin, Vec3 motion) {
+        Vec3 direction = getWaveDirection();
+        KatanaGhostWaveGeometry.Bounds swept = KatanaGhostWaveGeometry.coreSweptBounds(
+                origin.x, origin.y, origin.z,
+                direction.x, direction.y, direction.z, motion.x, motion.y, motion.z);
         collectBlockBoxes(serverLevel, swept);
         if (this.scratchBlockBoxes.isEmpty()) {
             return Float.POSITIVE_INFINITY;
         }
-        return KatanaGhostWaveGeometry.sweepSegmentsVsBoxes(
-                origin.x, origin.y, origin.z, orientation, motion.x, motion.y, motion.z,
+        return KatanaGhostWaveGeometry.sweepCoreVsBoxes(
+                origin.x, origin.y, origin.z,
+                direction.x, direction.y, direction.z, motion.x, motion.y, motion.z,
                 this.scratchBlockBoxes);
     }
 

@@ -38,7 +38,8 @@ if ($geometry -match 'net\.minecraft\.client|com\.mojang\.blaze3d') {
 foreach ($token in @('WIDTH = 3.2F', 'HEIGHT = 1.6F', 'THICKNESS = 0.32F', 'SEGMENTS = 24',
         'VISUAL_THICKNESS = 0.0F', 'VISUAL_EDGE_HALF_WIDTH = 0.01F',
         'findClearSpawnDistance(', 'overlapsBoxes(',
-        'sweepSegmentsVsBox(', 'sweepSegmentsVsBoxes(', 'orientation(', 'sweptBounds(')) {
+        'sweepSegmentsVsBox(', 'sweepSegmentsVsBoxes(', 'orientation(', 'sweptBounds(',
+        'coreSweptBounds(', 'sweepCoreVsBox(', 'sweepCoreVsBoxes(', 'CORE_RADIUS', 'CORE_FORWARD_OFFSET')) {
     if ($geometry -notlike "*$token*") {
         $failures.Add("KatanaGhostWaveGeometry missing token: $token")
     }
@@ -263,7 +264,8 @@ foreach ($token in @('testFrontCenterBladeHits', 'testConcaveCavityMisses', 'tes
         'testNonFullBlockShapeBoxes',
         'testVisualGeometryConstants', 'testOrientationMapping', 'testGroundTargetHitFromEyeLevel',
         'testStandingOnGroundSpawnClear',
-        'testSpawnClearanceAgainstWallAndGround', 'testSpawnClearanceUpDownAndSlopes')) {
+        'testSpawnClearanceAgainstWallAndGround', 'testSpawnClearanceUpDownAndSlopes',
+        'testCoreBlockingIgnoresTerrainWingGraze', 'testCoreBlockingStopsAtWallsAndObstacles')) {
     if ($geometryTest -notlike "*$token*") {
         $failures.Add("KatanaGhostWaveGeometryTest missing test: $token")
     }
