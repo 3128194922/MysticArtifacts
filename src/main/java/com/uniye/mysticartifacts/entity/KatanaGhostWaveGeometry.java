@@ -30,12 +30,6 @@ public final class KatanaGhostWaveGeometry {
     public static final float HALF_WIDTH = WIDTH * 0.5F;
     public static final float HALF_HEIGHT = HEIGHT * 0.5F;
     public static final float HALF_THICKNESS = THICKNESS * 0.5F;
-    /** 未配置或配置非法时的兜底射程。 */
-    public static final double DEFAULT_RANGE = 7.0D;
-    /** 配置允许的最小射程。 */
-    public static final double MIN_RANGE = 5.0D;
-    /** 剑气最大射程上限：即使旧配置仍为 12/32/64 也不得突破。 */
-    public static final double MAX_RANGE = 7.0D;
 
     private static final float SAT_EPSILON = 1.0E-4F;
 
@@ -247,17 +241,6 @@ public final class KatanaGhostWaveGeometry {
         float inner = INNER_Y[segment] + (INNER_Y[segment + 1] - INNER_Y[segment]) * f;
         float outer = OUTER_Y[segment] + (OUTER_Y[segment + 1] - OUTER_Y[segment]) * f;
         return y <= inner && y >= outer;
-    }
-
-    /** 实际射程：非法配置回退 7 格，其余强制钳制在 [5, 7] 格，旧配置 12/32/64 不会突破上限。 */
-    public static double effectiveGhostRange(double configuredRange) {
-        if (!Double.isFinite(configuredRange) || configuredRange <= 0.0D) {
-            return DEFAULT_RANGE;
-        }
-        if (configuredRange < MIN_RANGE) {
-            return MIN_RANGE;
-        }
-        return Math.min(configuredRange, MAX_RANGE);
     }
 
     /** 沿发射射线搜索最大的不嵌入方块盒子的出生距离；无可用位置返回 NaN。 */

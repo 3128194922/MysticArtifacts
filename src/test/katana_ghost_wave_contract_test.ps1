@@ -38,7 +38,7 @@ if ($geometry -match 'net\.minecraft\.client|com\.mojang\.blaze3d') {
 foreach ($token in @('WIDTH = 3.2F', 'HEIGHT = 1.6F', 'THICKNESS = 0.32F', 'SEGMENTS = 24',
         'VISUAL_THICKNESS = 0.0F', 'VISUAL_EDGE_HALF_WIDTH = 0.01F',
         'findClearSpawnDistance(', 'overlapsBoxes(',
-        'sweepSegmentsVsBox(', 'sweepSegmentsVsBoxes(', 'orientation(', 'sweptBounds(', 'effectiveGhostRange(')) {
+        'sweepSegmentsVsBox(', 'sweepSegmentsVsBoxes(', 'orientation(', 'sweptBounds(')) {
     if ($geometry -notlike "*$token*") {
         $failures.Add("KatanaGhostWaveGeometry missing token: $token")
     }
@@ -46,7 +46,7 @@ foreach ($token in @('WIDTH = 3.2F', 'HEIGHT = 1.6F', 'THICKNESS = 0.32F', 'SEGM
 
 # 实体：同步方向/滚转、持久化、方块体素碰撞、宽阶段单次查询、动态包围盒
 foreach ($token in @('WAVE_DIR_X', 'WAVE_DIR_Y', 'WAVE_DIR_Z', 'GHOST_ROLL_RANGE_DEGREES = 35.0F',
-        'GHOST_SPEED = 2.5D', 'super.tick()', 'setDeltaMovement(motion)', 'rangeCapped', 'remaining / stepLength',
+        'GHOST_SPEED = 2.5D', 'super.tick()', 'setDeltaMovement(motion)', 'GHOST_LIFETIME_TICKS = 60', 'GHOST_TRAVEL_TICKS',
         'setWaveDirection(dashVector.x', 'getWaveOrientation()',
         'super.readAdditionalSaveData(tag)', 'super.addAdditionalSaveData(tag)',
         'HitTargets', 'WaveDirX', 'getCollisionShape(', 'getChunkSource().hasChunk(',
@@ -90,8 +90,11 @@ if ($entity -notmatch 'if \(isFading\(\)\)') {
 if ($entity -notmatch 'if \(blockHitT <= 1\.0F\)[\s\S]{0,600}?enterGhostFade\(\)') {
     $failures.Add('Block impact must enter visual-only fade instead of instant discard')
 }
-if ($entity -notmatch 'if \(rangeCapped \|\| this\.distanceTravelled >= range\) \{\s*enterGhostFade\(\)') {
-    $failures.Add('Range end must enter visual-only fade instead of instant discard')
+if ($entity -notmatch 'if \(this\.tickCount >= GHOST_TRAVEL_TICKS\) \{\s*enterGhostFade\(\)') {
+    $failures.Add('3s lifetime end must enter visual-only fade instead of instant discard')
+}
+if ($entity -match 'rangeCapped|distanceTravelled >= range|effectiveGhostRange|KatanaGhostSlashRange') {
+    $failures.Add('Ghost slash must not limit travel by configured range after distance limit removal')
 }
 if ($entity -match 'if \(blockHitT <= 1\.0F\)[\s\S]{0,600}?this\.discard\(\)') {
     $failures.Add('Block impact must not immediately discard the ghost wave')
@@ -257,7 +260,7 @@ if (-not (Test-Path -LiteralPath $oldTexturePath)) {
 foreach ($token in @('testFrontCenterBladeHits', 'testConcaveCavityMisses', 'testTipsHit', 'testOutsideMisses',
         'testRollChangesCollision', 'testConvexLeadsAndFollowsAim', 'testVerticalAndNearVerticalNoNaN',
         'testHighSpeedSweep', 'testWallBeforeAndBehindTarget', 'testCrescentEdgeHitsWallAndCavityPasses',
-        'testNonFullBlockShapeBoxes', 'testRangeConfigurationHelper',
+        'testNonFullBlockShapeBoxes',
         'testVisualGeometryConstants', 'testOrientationMapping', 'testGroundTargetHitFromEyeLevel',
         'testStandingOnGroundSpawnClear',
         'testSpawnClearanceAgainstWallAndGround', 'testSpawnClearanceUpDownAndSlopes')) {

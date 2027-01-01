@@ -67,9 +67,6 @@ public class Config
     private static final ForgeConfigSpec.IntValue KATANA_GHOST_AUTO_PARRY_MAX = BUILDER
             .comment("Katana Ghost mode auto perfect-parry uses per activation. 0 disables auto parry.")
             .defineInRange("KatanaGhostAutoParryMax", 3, 0, 100);
-    private static final ForgeConfigSpec.ConfigValue<Double> KATANA_GHOST_SLASH_RANGE = BUILDER
-            .comment("Katana Ghost mode sword qi range in blocks. Default 7.0, maximum 7.0.")
-            .defineInRange("KatanaGhostSlashRange", 7.0, 5.0, 7.0);
     private static final ForgeConfigSpec.ConfigValue<Double> KATANA_IMPERFECT_PARRY_REDUCTION = BUILDER
             .comment("Katana imperfect parry damage reduction (0.0~1.0). Default 0.5 = take 50% damage while blocking outside the perfect window.")
             .defineInRange("KatanaImperfectParryReduction", 0.5, 0.0, 1.0);
@@ -262,7 +259,6 @@ public class Config
     public static int KatanaMaxCharge;
     public static int KatanaGhostDurationTicks;
     public static int KatanaGhostAutoParryMax;
-    public static double KatanaGhostSlashRange;
     public static double KatanaImperfectParryReduction;
     
     public static double PokerCardRetrievalDistance;
@@ -346,7 +342,6 @@ public class Config
         KatanaMaxCharge = KATANA_MAX_CHARGE.get();
         KatanaGhostDurationTicks = KATANA_GHOST_DURATION_TICKS.get();
         KatanaGhostAutoParryMax = KATANA_GHOST_AUTO_PARRY_MAX.get();
-        KatanaGhostSlashRange = KATANA_GHOST_SLASH_RANGE.get();
         KatanaImperfectParryReduction = KATANA_IMPERFECT_PARRY_REDUCTION.get();
         
         PokerCardRetrievalDistance = POKER_CARD_RETRIEVAL_DISTANCE.get();

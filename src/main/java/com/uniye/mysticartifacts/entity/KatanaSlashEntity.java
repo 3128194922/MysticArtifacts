@@ -67,6 +67,10 @@ public class KatanaSlashEntity extends Projectile {
             SynchedEntityData.defineId(KatanaSlashEntity.class, EntityDataSerializers.INT);
     private static final int MAX_LIFETIME = 80;
     private static final int GHOST_FADE_TICKS = 6;
+    /** 鬼刀剑气总寿命：3 秒（60 tick，含 6 tick 淡出）；不再按配置射程限制飞行距离。 */
+    public static final int GHOST_LIFETIME_TICKS = 60;
+    /** 鬼刀剑气移动与结算的有效寿命（总寿命减去淡出）。 */
+    public static final int GHOST_TRAVEL_TICKS = GHOST_LIFETIME_TICKS - GHOST_FADE_TICKS;
     private static final double GHOST_SPEED = 2.5D;
     private static final float GHOST_ROLL_RANGE_DEGREES = 35.0F;
     private static final float GHOST_FIXED_BASE_SIZE = 1.0F;
@@ -379,16 +383,10 @@ public class KatanaSlashEntity extends Projectile {
             this.setPos(this.getX() + motion.x, this.getY() + motion.y, this.getZ() + motion.z);
             return;
         }
-        double range = ghostRange();
-        double remaining = range - this.distanceTravelled;
-        if (remaining <= 0.0D) {
+        // 取消距离限制：存活满 3 秒（扣除淡出时间）后进入仅视觉淡出，不再按射程截断。
+        if (this.tickCount >= GHOST_TRAVEL_TICKS) {
             enterGhostFade();
             return;
-        }
-        double stepLength = motion.length();
-        boolean rangeCapped = stepLength >= remaining;
-        if (rangeCapped) {
-            motion = motion.scale(remaining / stepLength);
         }
         this.setDeltaMovement(motion);
         Vec3 origin = this.position();
@@ -412,18 +410,11 @@ public class KatanaSlashEntity extends Projectile {
 
         this.setPos(origin.x + motion.x, origin.y + motion.y, origin.z + motion.z);
         this.distanceTravelled += motion.length();
-        if (rangeCapped || this.distanceTravelled >= range) {
-            enterGhostFade();
-        }
     }
 
     /** 进入仅视觉淡出阶段：停止移动与伤害，淡出结束后由服务端移除。 */
     private void enterGhostFade() {
         this.setFadeAge(0);
-    }
-
-    private static double ghostRange() {
-        return KatanaGhostWaveGeometry.effectiveGhostRange(Config.KatanaGhostSlashRange);
     }
 
     private void damageDashTargets(Player player, Vec3 dashVector) {

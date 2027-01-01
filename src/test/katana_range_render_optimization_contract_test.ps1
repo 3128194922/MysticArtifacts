@@ -14,23 +14,22 @@ $rendererText = Get-Content -Raw $rendererPath
 $circleRendererText = Get-Content -Raw $circleRendererPath
 $ghostRendererText = Get-Content -Raw $ghostRendererPath
 
-if ($configText -notmatch 'KatanaGhostSlashRange') {
-    throw 'Katana ghost slash range is not configurable'
+if ($configText -match 'KatanaGhostSlashRange') {
+    throw 'Katana ghost slash range config should be removed after cancelling the distance limit'
 }
-if ($configText -notmatch 'defineInRange\("KatanaGhostSlashRange",\s*7\.0,\s*5\.0,\s*7\.0\)') {
-    throw 'Katana ghost slash range default/max must be 7.0 with min 5.0'
+if ($entityText -match 'Config\.KatanaGhostSlashRange|effectiveGhostRange|rangeCapped|remaining / stepLength') {
+    throw 'Katana ghost slash still caps travel distance by configured range'
+}
+if ($entityText -notmatch 'GHOST_LIFETIME_TICKS = 60' -or $entityText -notmatch 'GHOST_TRAVEL_TICKS = GHOST_LIFETIME_TICKS - GHOST_FADE_TICKS') {
+    throw 'Katana ghost slash lifetime must be 3 seconds (60 ticks including fade)'
+}
+if ($entityText -notmatch 'if \(this\.tickCount >= GHOST_TRAVEL_TICKS\) \{\s*enterGhostFade\(\)') {
+    throw 'Katana ghost slash must enter visual fade when the 3s lifetime expires'
 }
 $geometryPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/entity/KatanaGhostWaveGeometry.java'
 $geometryText = Get-Content -Raw $geometryPath
-if ($geometryText -notmatch 'DEFAULT_RANGE\s*=\s*7\.0D' -or $geometryText -notmatch 'MAX_RANGE\s*=\s*7\.0D' -or
-    $geometryText -notmatch 'Math\.min\(configuredRange,\s*MAX_RANGE\)') {
-    throw 'Legacy katana range values must be clamped to 7 blocks'
-}
-if ($entityText -match 'GHOST_RANGE\s*=\s*5\.0D') {
-    throw 'Katana slash still uses the old five-block hardcoded range'
-}
-if ($entityText -notmatch 'Config\.KatanaGhostSlashRange') {
-    throw 'Katana slash entity does not use the configurable range'
+if ($geometryText -match 'effectiveGhostRange|DEFAULT_RANGE|MAX_RANGE|MIN_RANGE') {
+    throw 'Katana geometry still contains removed distance-limit helpers'
 }
 if ($meshText -notmatch 'KatanaSlashRenderProfile') {
     throw 'Katana mesh does not use the precomputed render profile'
@@ -40,9 +39,6 @@ if ($rendererText -notmatch 'KatanaGhostWaveRenderer\.render') {
 }
 if ($circleRendererText -notmatch 'segmentsForDistanceSqr') {
     throw 'Katana circle slash renderer does not select a distance-based LOD'
-}
-if ($entityText -notmatch 'rangeCapped' -or $entityText -notmatch 'remaining / stepLength') {
-    throw 'Katana ghost slash does not cap the final step to the configured range'
 }
 if ($ghostRendererText -notmatch 'FAR_EFFECT_DISTANCE_SQR' -or $ghostRendererText -notmatch 'distanceSqr <= FAR_EFFECT_DISTANCE_SQR') {
     throw 'Ghost wave renderer does not simplify glow/trails at far distance'

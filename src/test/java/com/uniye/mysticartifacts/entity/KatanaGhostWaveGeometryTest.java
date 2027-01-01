@@ -26,7 +26,6 @@ public final class KatanaGhostWaveGeometryTest {
         testWallBeforeAndBehindTarget();
         testCrescentEdgeHitsWallAndCavityPasses();
         testNonFullBlockShapeBoxes();
-        testRangeConfigurationHelper();
         testVisualGeometryConstants();
         testOrientationMapping();
         testGroundTargetHitFromEyeLevel();
@@ -227,22 +226,6 @@ public final class KatanaGhostWaveGeometryTest {
         float gapT = KatanaGhostWaveGeometry.sweepSegmentsVsBoxes(
                 0, 0, 0, o, 0, 0, 4, outsideOnly);
         check(!Float.isFinite(gapT), "thin obstacle outside vertical extent must not hit, got " + gapT);
-    }
-
-    private static void testRangeConfigurationHelper() {
-        check(KatanaGhostWaveGeometry.DEFAULT_RANGE == 7.0D, "default ghost range must be 7");
-        check(KatanaGhostWaveGeometry.MAX_RANGE == 7.0D, "maximum ghost range must be 7");
-        check(KatanaGhostWaveGeometry.MIN_RANGE == 5.0D, "minimum ghost range stays 5");
-        check(KatanaGhostWaveGeometry.effectiveGhostRange(7.0D) == 7.0D, "configured range 7 kept");
-        check(KatanaGhostWaveGeometry.effectiveGhostRange(5.0D) == 5.0D, "configured range 5 kept");
-        check(KatanaGhostWaveGeometry.effectiveGhostRange(6.0D) == 6.0D, "configured range 6 kept");
-        check(KatanaGhostWaveGeometry.effectiveGhostRange(12.0D) == 7.0D, "legacy range 12 clamped to 7");
-        check(KatanaGhostWaveGeometry.effectiveGhostRange(32.0D) == 7.0D, "legacy range 32 clamped to 7");
-        check(KatanaGhostWaveGeometry.effectiveGhostRange(64.0D) == 7.0D, "legacy range 64 clamped to 7");
-        check(KatanaGhostWaveGeometry.effectiveGhostRange(0.0D) == 7.0D, "zero range falls back to 7");
-        check(KatanaGhostWaveGeometry.effectiveGhostRange(-3.0D) == 7.0D, "negative range falls back to 7");
-        check(KatanaGhostWaveGeometry.effectiveGhostRange(Double.NaN) == 7.0D, "NaN range falls back to 7");
-        check(KatanaGhostWaveGeometry.effectiveGhostRange(2.0D) == 5.0D, "range below minimum clamped to 5");
     }
 
     private static void testTextureContourConsistency() {
