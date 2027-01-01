@@ -51,12 +51,16 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public class SpearItem extends SwordItem {
 
     protected static final float HITBOX_MARGIN = 0.3F;
+    /** 主手实体交互距离加成：固定 UUID，卸下/切换武器时原版才能正确移除旧修饰符。 */
+    public static final UUID SPEAR_REACH_UUID = UUID.fromString("2f6d1a7c-9e4b-4c3a-8a51-7b0d4e2c9f10");
+    public static final double SPEAR_REACH_BONUS = 2.0D;
     public static final int DELAY_TICKS = 10;
     protected static final int CONTACT_COOLDOWN_TICKS = 10;
     protected static final int CHECK_INTERVAL = 3;
@@ -105,7 +109,8 @@ public class SpearItem extends SwordItem {
             ImmutableMultimap.Builder<Attribute, AttributeModifier> builder = ImmutableMultimap.builder();
             builder.putAll(modifiers);
             builder.put(ForgeMod.ENTITY_REACH.get(),
-                    new AttributeModifier("Spear reach", 2.0D, AttributeModifier.Operation.ADDITION));
+                    new AttributeModifier(SPEAR_REACH_UUID, "Spear reach", SPEAR_REACH_BONUS,
+                            AttributeModifier.Operation.ADDITION));
             return builder.build();
         }
         return modifiers;
