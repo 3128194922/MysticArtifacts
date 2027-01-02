@@ -16,6 +16,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingHealEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -24,11 +25,12 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 武士刀战斗事件：
+ * 血魔剑战斗事件：
  * <ul>
- * <li>鬼刀模式左键（含命中实体）改为发射剑气；</li>
- * <li>右键格挡：完美窗口内弹反弹射体（重定向反打）并充能，窗口外仅免伤部分伤害；</li>
- * <li>鬼刀模式受伤自动完美弹反（有限次数）。</li>
+ * <li>二阶段左键（含命中实体）改为发射剑气；</li>
+ * <li>右键格挡：完美窗口内弹反弹射体（重定向反打），窗口外仅免伤部分伤害；</li>
+ * <li>二阶段受伤自动完美弹反（有限次数）；</li>
+ * <li>主手持有血魔剑时，玩家通过 heal 恢复生命会按实际恢复量回复能量。</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = MysticArtifacts.MODID)
@@ -95,6 +97,31 @@ public class KatanaEvents {
                     true
             ));
         }
+    }
+
+    /** 主手持有血魔剑且处于普通模式时，恢复生命值等量转化为能量。 */
+    @SubscribeEvent
+    public static void onLivingHeal(LivingHealEvent event) {
+        if (event.getEntity().level().isClientSide
+                || !(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        float healAmount = event.getAmount();
+        if (healAmount <= 0.0F) {
+            return;
+        }
+        ItemStack stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof MuramasaItem)
+                || KatanaState.isOpen(stack, player.level())) {
+            return;
+        }
+        // 只计入实际恢复的血量，满血或溢出治疗不积攒能量
+        float missingHealth = player.getMaxHealth() - player.getHealth();
+        float restored = Math.min(healAmount, Math.max(0.0F, missingHealth));
+        if (restored <= 0.0F) {
+            return;
+        }
+        KatanaState.addEnergy(stack, restored);
     }
 
     @SubscribeEvent
@@ -190,13 +217,11 @@ public class KatanaEvents {
         return manualParry && ticksUsed <= Config.KatanaPerfectBlockWindow;
     }
 
-    /** 结算弹反收益：鬼刀自动弹反消耗次数，普通模式手动完美弹反充能。 */
+    /** 结算弹反收益：仅二阶段自动弹反消耗次数（普通模式弹反不再充能）。 */
     private static void consumeParry(LivingEntity entity, ItemStack usedStack,
                                      boolean manualParry, boolean autoParry) {
         if (autoParry) {
             KatanaState.consumeAutoParry(entity.getMainHandItem());
-        } else if (!KatanaState.isOpen(entity.getMainHandItem(), entity.level())) {
-            KatanaState.addEnergy(usedStack, KatanaState.CHARGE_PER_PARRY);
         }
     }
 

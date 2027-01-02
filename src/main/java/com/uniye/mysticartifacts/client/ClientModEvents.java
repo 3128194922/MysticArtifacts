@@ -71,7 +71,7 @@ public final class ClientModEvents {
         CuriosRendererRegistry.register(ModItems.ELDRITCH_PAN.get(), EldritchPanCurioRenderer::new);
 
         event.enqueueWork(() -> ItemProperties.register(
-                ModItems.KATANA.get(),
+                ModItems.BLOOD_DEMON_SWORD.get(),
                 new ResourceLocation(MODID, "open"),
                 (stack, level, holder, seed) -> MuramasaItem.isOpen(stack, level) ? 1.0F : 0.0F
         ));

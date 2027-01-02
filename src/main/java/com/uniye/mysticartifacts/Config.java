@@ -59,8 +59,8 @@ public class Config
             .comment("Katana iaido dash damage multiplier (1.0 = one normal attack)")
             .defineInRange("KatanaDashDamageMultiplier", 1.0, 0.0, 1000.0);
     private static final ForgeConfigSpec.IntValue KATANA_MAX_CHARGE = BUILDER
-            .comment("Katana max charge (shown on durability bar). Left click hits and perfect parries add charge; a full charge is required for the iaido dash that enters Ghost mode.")
-            .defineInRange("KatanaMaxCharge", 15, 1, 1000);
+            .comment("Blood Demon Sword max energy (shown on durability bar). Restoring health while held in the main hand adds equal energy; full energy is required for the sneak-use aggregation that enters phase 2.")
+            .defineInRange("KatanaMaxCharge", 10, 1, 1000);
     private static final ForgeConfigSpec.IntValue KATANA_GHOST_DURATION_TICKS = BUILDER
             .comment("Katana Ghost mode duration in ticks. Default 300 = 15s.")
             .defineInRange("KatanaGhostDurationTicks", 300, 1, 12000);

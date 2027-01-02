@@ -8,7 +8,10 @@ $circlePath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/entity
 $entitiesPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/init/ModEntities.java'
 $mainPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/MysticArtifacts.java'
 $clientModEventsPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/client/ClientModEvents.java'
-$modelPath = Join-Path $projectRoot 'main/resources/assets/mysticartifacts/models/item/katana.json'
+$modelPath = Join-Path $projectRoot 'main/resources/assets/mysticartifacts/models/item/blood_demon_sword.json'
+$modItemsPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/init/ModItems.java'
+$configPath = Join-Path $projectRoot 'main/java/com/uniye/mysticartifacts/Config.java'
+$zhLangPath = Join-Path $projectRoot 'main/resources/assets/mysticartifacts/lang/zh_cn.json'
 $mixinPath = Join-Path $projectRoot 'main/resources/mysticartifacts.mixins.json'
 $slashTexturePath = Join-Path $projectRoot 'main/resources/assets/mysticartifacts/textures/entity/katana_slash.png'
 $sheathedTexturePath = Join-Path $projectRoot 'main/resources/assets/mysticartifacts/textures/item/katana_sheathed.png'
@@ -23,6 +26,9 @@ $circleText = if (Test-Path $circlePath) { Get-Content -Raw $circlePath } else {
 $entitiesText = Get-Content -Raw $entitiesPath
 $clientModEventsText = Get-Content -Raw $clientModEventsPath
 $modelText = Get-Content -Raw $modelPath
+$modItemsText = Get-Content -Raw $modItemsPath
+$configText = Get-Content -Raw $configPath
+$zhLangText = Get-Content -Raw $zhLangPath
 $mixinText = Get-Content -Raw $mixinPath
 $meshText = if (Test-Path $meshPath) { Get-Content -Raw $meshPath } else { '' }
 $rendererText = if (Test-Path $rendererPath) { Get-Content -Raw $rendererPath } else { '' }
@@ -32,11 +38,26 @@ $failures = [System.Collections.Generic.List[string]]::new()
 if ($itemText -match 'applyDirectHealthCost') {
     $failures.Add('MuramasaItem still contains the removed direct health cost')
 }
-if ($itemText -notmatch 'KatanaState\.addEnergy') {
-    $failures.Add('MuramasaItem does not delegate energy changes to KatanaState')
+if ($modItemsText -notmatch 'ITEMS\.register\("blood_demon_sword"') {
+    $failures.Add('Blood Demon Sword must be registered as blood_demon_sword')
 }
-if ($eventsText -notmatch 'KatanaState\.addEnergy\(usedStack, KatanaState\.CHARGE_PER_PARRY\)') {
-    $failures.Add('KatanaEvents does not restore configured energy for a successful parry')
+if ($zhLangText -notmatch '"item\.mysticartifacts\.blood_demon_sword":\s*"血魔剑"') {
+    $failures.Add('Blood Demon Sword zh_cn name must be 血魔剑')
+}
+if ($configText -notmatch 'defineInRange\("KatanaMaxCharge",\s*10,') {
+    $failures.Add('Blood Demon Sword max energy must default to 10')
+}
+if ($eventsText -notmatch 'onLivingHeal') {
+    $failures.Add('KatanaEvents does not handle LivingHealEvent for energy recovery')
+}
+if ($eventsText -notmatch 'KatanaState\.addEnergy\(stack, restored\)') {
+    $failures.Add('KatanaEvents does not convert restored health into sword energy')
+}
+if ($itemText -match 'hurtEnemy' -or $itemText -match 'KatanaState\.addEnergy') {
+    $failures.Add('MuramasaItem must not restore energy from melee hits')
+}
+if ($eventsText -match 'CHARGE_PER_PARRY|CHARGE_PER_HIT') {
+    $failures.Add('KatanaEvents still restores energy from parries')
 }
 if (-not (Test-Path $slashPath) -or $slashText -notmatch 'playerAttack') {
     $failures.Add('KatanaSlashEntity is missing or does not use playerAttack damage')

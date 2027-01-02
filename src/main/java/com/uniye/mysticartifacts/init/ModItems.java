@@ -44,7 +44,7 @@ public class ModItems {
     public static final RegistryObject<Item> TWO_DRAGONS_PLAY_BALL = ITEMS.register("two_dragons_play_ball",
             () -> new TwoDragonsPlayBallItem(new Item.Properties()));
 
-    public static final RegistryObject<Item> KATANA = ITEMS.register("katana",
+    public static final RegistryObject<Item> BLOOD_DEMON_SWORD = ITEMS.register("blood_demon_sword",
             () -> new MuramasaItem(new Item.Properties().stacksTo(1)));
 
 

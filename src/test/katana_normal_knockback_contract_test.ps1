@@ -9,8 +9,8 @@ if ($itemText -match 'CLOSED_KNOCKBACK_STRENGTH' -or
     throw '普通形态仍在应用额外强击退'
 }
 
-if ($itemText -notmatch 'KatanaState\.addEnergy\(stack,\s*KatanaState\.CHARGE_PER_HIT\)') {
-    throw '普通形态命中后的蓄力逻辑被意外移除'
+if ($itemText -match 'KatanaState\.addEnergy' -or $itemText -match 'hurtEnemy') {
+    throw '普通形态不应再通过命中恢复能量，能量仅由主手治疗恢复'
 }
 
 Write-Output 'katana ordinary knockback contract: PASS'

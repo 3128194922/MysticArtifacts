@@ -14,7 +14,7 @@ public class ModCreativeModTabs {
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MysticArtifacts.MODID);
 
     public static final RegistryObject<CreativeModeTab> MYSTIC_ARTIFACTS_TAB = CREATIVE_MODE_TABS.register("mystic_artifacts_tab",
-            () -> CreativeModeTab.builder().icon(() -> new ItemStack(ModItems.KATANA.get()))
+            () -> CreativeModeTab.builder().icon(() -> new ItemStack(ModItems.BLOOD_DEMON_SWORD.get()))
                     .title(Component.translatable("creativetab.mysticartifacts_tab"))
                     .displayItems((pParameters, pOutput) -> {
                         pOutput.accept(ModItems.SCULK_ARROW.get());
@@ -25,7 +25,7 @@ public class ModCreativeModTabs {
                         pOutput.accept(ModItems.TNT_ARROW.get());
                         pOutput.accept(ModItems.ENDER_KUNAI.get());
                         pOutput.accept(ModItems.TWO_DRAGONS_PLAY_BALL.get());
-                        pOutput.accept(ModItems.KATANA.get());
+                        pOutput.accept(ModItems.BLOOD_DEMON_SWORD.get());
                         pOutput.accept(ModItems.POKER_CARD.get());
                         pOutput.accept(ModItems.DEATH_EYE.get());
                         pOutput.accept(ModItems.DEATH_SCYTHE.get());

@@ -33,15 +33,15 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * 武士刀（村雨）：普通模式 / 鬼刀模式。
+ * 血魔剑：普通模式 / 二阶段（鬼刀模式）。
  *
- * <p>普通模式：左键近战（命中充能+1）；右键格挡，完美弹反抛射体（充能+1），
- * 非完美弹反仅免伤部分伤害（见 Config）；潜行右键居合冲刺（需充能满），
- * 造成一次普通攻击伤害并进入鬼刀模式。</p>
+ * <p>普通模式：左键近战；右键格挡，完美弹反抛射体，非完美弹反仅免伤部分伤害（见 Config）。
+ * 主手持有血魔剑时玩家每次恢复生命都会按实际恢复量积攒能量；
+ * 能量达到上限（默认 10 点）后潜行右键聚合，造成一次普通攻击伤害并进入二阶段。</p>
  *
- * <p>鬼刀模式：攻速变为满速；左键（含空挥）发射剑气（射程由配置控制，消耗 1 充能）；
- * 受到伤害自动完美弹反（有限次数）；右键为半程居合（纯位移，消耗 1 充能）。
- * 充能耗尽或持续时间结束后回到普通模式。</p>
+ * <p>二阶段与原有鬼刀实现一致：攻速变为满速；左键（含空挥）发射剑气（消耗 1 能量）；
+ * 受到伤害自动完美弹反（有限次数）；右键为半程居合（纯位移，消耗 1 能量）。
+ * 能量耗尽或持续时间结束后回到普通模式。</p>
  */
 public class MuramasaItem extends SwordItem {
     private static final UUID STEP_HEIGHT_UUID = UUID.fromString("e0f4e6d2-8b4e-4f3b-9c7a-1a2b3c4d5e6f");
@@ -115,7 +115,7 @@ public class MuramasaItem extends SwordItem {
 
     @Override
     public int getBarWidth(ItemStack stack) {
-        return Math.round(13.0F * KatanaState.getEnergy(stack) / (float) KatanaState.maxCharge());
+        return (int) Math.round(13.0D * KatanaState.getEnergy(stack) / KatanaState.maxCharge());
     }
 
     @Override
@@ -222,16 +222,6 @@ public class MuramasaItem extends SwordItem {
         player.swing(InteractionHand.MAIN_HAND);
         closeIfEmpty(player, stack);
         return true;
-    }
-
-    @Override
-    public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        boolean result = super.hurtEnemy(stack, target, attacker);
-        if (attacker instanceof Player player && !KatanaState.isOpen(stack, player.level())
-                && !player.level().isClientSide) {
-            KatanaState.addEnergy(stack, KatanaState.CHARGE_PER_HIT);
-        }
-        return result;
     }
 
     // ---- 内部工具 ----

@@ -44,7 +44,7 @@ $deathModel = Read-ItemModel 'death_scythe'
 $flagModel = Read-ItemModel 'flag_spear'
 $flagHandheldModel = Read-ItemModel 'flag_spear_handheld'
 $flagThrownModel = Read-ItemModel 'flag_spear_thrown'
-$katanaModel = Read-ItemModel 'katana'
+$katanaModel = Read-ItemModel 'blood_demon_sword'
 $katanaOpenModel = Read-ItemModel 'katana_open'
 $katanaSheathedGui = Read-ItemModel 'katana_sheathed'
 foreach ($model in @($deathModel, $flagModel, $katanaModel, $katanaOpenModel)) {

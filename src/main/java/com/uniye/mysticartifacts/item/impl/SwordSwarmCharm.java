@@ -170,7 +170,7 @@ public class SwordSwarmCharm extends Item implements ICurioItem {
             ResourceLocation id = ResourceLocation.tryParse(tag.getString("CharmDisplayModel"));
             if (id != null) return id;
         }
-        ResourceLocation def = ForgeRegistries.ITEMS.getKey(ModItems.KATANA.get());
+        ResourceLocation def = ForgeRegistries.ITEMS.getKey(ModItems.BLOOD_DEMON_SWORD.get());
         return def != null ? def : new ResourceLocation("minecraft", "diamond_sword");
     }
     
